@@ -1,0 +1,228 @@
+package dev.clemiz.workout.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.clemiz.workout.R
+import dev.clemiz.workout.Screen
+import dev.clemiz.workout.WorkoutViewModel
+import dev.clemiz.workout.data.Plan
+import dev.clemiz.workout.data.Workout
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
+    val today = LocalDate.now()
+    val todays = plan.workoutFor(today.dayOfWeek, vm.scheduleIndex)
+    val active = vm.active
+    var confirmStart by remember { mutableStateOf<Workout?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Workout") },
+                actions = {
+                    IconButton(onClick = { vm.navigate(Screen.History) }) {
+                        Icon(painterResource(R.drawable.ic_history), contentDescription = "History")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            Text(
+                today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                today.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(20.dp))
+
+            if (active != null) {
+                val w = vm.activeWorkout
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text("In progress", style = MaterialTheme.typography.labelLarge)
+                        Text(w?.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Running for ")
+                            ElapsedTimer(active.startedAt, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { vm.navigate(Screen.Workout) }, Modifier.fillMaxWidth()) {
+                            Text("Resume workout")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            TodayCard(vm, todays, startEnabled = active == null) { todays?.let(vm::startWorkout) }
+
+            Spacer(Modifier.height(28.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("This week", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (plan.schedules.size > 1) {
+                    SingleChoiceSegmentedButtonRow {
+                        plan.schedules.forEachIndexed { i, sch ->
+                            SegmentedButton(
+                                selected = vm.scheduleIndex == i,
+                                onClick = { vm.selectSchedule(i) },
+                                shape = SegmentedButtonDefaults.itemShape(i, plan.schedules.size),
+                            ) { Text(sch.name) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Card(Modifier.fillMaxWidth()) {
+                DayOfWeek.entries.forEachIndexed { i, day ->
+                    val w = plan.workoutFor(day, vm.scheduleIndex)
+                    val isToday = day == today.dayOfWeek
+                    if (i > 0) HorizontalDivider()
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = w != null && !isToday && active == null) { confirmStart = w }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
+                            Modifier.width(56.dp),
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            w?.name ?: "Rest",
+                            Modifier.weight(1f),
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (w == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (w != null) {
+                            Text(
+                                "${w.exercises.size} exercises",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                "Tap another day to do that workout instead.",
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    confirmStart?.let { w ->
+        AlertDialog(
+            onDismissRequest = { confirmStart = null },
+            title = { Text("Start ${w.name}?") },
+            text = { Text("This starts the timer for ${w.name} instead of today's planned workout.") },
+            confirmButton = {
+                TextButton(onClick = { confirmStart = null; vm.startWorkout(w) }) { Text("Start") }
+            },
+            dismissButton = { TextButton(onClick = { confirmStart = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun TodayCard(vm: WorkoutViewModel, workout: Workout?, startEnabled: Boolean, onStart: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text("Today's workout", style = MaterialTheme.typography.labelLarge)
+            if (workout == null) {
+                Text("Rest day", style = MaterialTheme.typography.headlineMedium)
+                Text("Nothing planned today. Recover well.", style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
+            Text(workout.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            vm.lastSessionOf(workout.id)?.let { last ->
+                Text(
+                    "Last time: ${daysAgo(last.startedAt)}, ${formatDuration(last.durationMs)}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            workout.exercises.forEach { ex ->
+                Row(Modifier.padding(vertical = 2.dp)) {
+                    Text(
+                        if (ex.optional) "${ex.name} (optional)" else ex.name,
+                        Modifier.weight(1f).padding(end = 8.dp),
+                        color = if (ex.optional) LocalContentColor.current.copy(alpha = 0.7f) else LocalContentColor.current,
+                    )
+                    Text("${ex.sets} × ${ex.reps}", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onStart, enabled = startEnabled, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(painterResource(R.drawable.ic_play), contentDescription = null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Start workout", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}

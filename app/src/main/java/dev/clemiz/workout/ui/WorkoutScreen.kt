@@ -1,0 +1,314 @@
+package dev.clemiz.workout.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import coil3.compose.SubcomposeAsyncImage
+import dev.clemiz.workout.R
+import dev.clemiz.workout.WorkoutViewModel
+import dev.clemiz.workout.data.Exercise
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WorkoutScreen(vm: WorkoutViewModel) {
+    val session = vm.active
+    val workout = vm.activeWorkout
+    if (session == null || workout == null) return
+
+    val index = session.index
+    val exercise = workout.exercises[index]
+    val isFirst = index == 0
+    val isLast = index == workout.exercises.lastIndex
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+
+    // Keep the screen awake while working out.
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    // New exercise → start at the top.
+    LaunchedEffect(index) { scroll.scrollTo(0) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = { confirmDiscard = true }) {
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = "Discard workout")
+                    }
+                },
+                title = { Text(workout.name) },
+                actions = {
+                    ElapsedTimer(
+                        session.startedAt,
+                        Modifier.padding(end = 16.dp),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                },
+            )
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { vm.goTo(index - 1) },
+                        enabled = !isFirst,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Previous")
+                    }
+                    if (isLast) {
+                        Button(
+                            onClick = vm::finishWorkout,
+                            modifier = Modifier.weight(1f).height(56.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = FinishGreen, contentColor = Color.White),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Finish", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(onClick = { vm.goTo(index + 1) }, modifier = Modifier.weight(1f).height(56.dp)) {
+                            Text("Next")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = null, Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(scroll)
+                .padding(horizontal = 20.dp),
+        ) {
+            LinearProgressIndicator(
+                progress = { (index + 1f) / workout.exercises.size },
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+            Text(
+                "Exercise ${index + 1} of ${workout.exercises.size}",
+                Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(exercise.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+
+            ExerciseGif(exercise)
+
+            Spacer(Modifier.height(12.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = {}, label = { Text("${exercise.sets} sets") })
+                AssistChip(onClick = {}, label = { Text(exercise.repsLabel) })
+                exercise.rest?.let { AssistChip(onClick = {}, label = { Text("Rest $it") }) }
+                if (exercise.optional) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("Optional") },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            labelColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                    )
+                }
+            }
+            exercise.notes?.let {
+                Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge)
+            }
+
+            if (exercise.weighted) {
+                Spacer(Modifier.height(16.dp))
+                WeightInputs(vm, index, exercise, session.weights.getOrElse(index) { emptyList() })
+                ProgressionTip()
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard workout?") },
+            text = { Text("The timer stops and nothing from this workout is saved.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscard = false; vm.discardWorkout() }) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep going") } },
+        )
+    }
+}
+
+@Composable
+private fun WeightInputs(vm: WorkoutViewModel, exerciseIndex: Int, exercise: Exercise, weights: List<String>) {
+    Text("Weight", style = MaterialTheme.typography.titleMedium)
+    vm.lastWeights(exercise.name)?.let { last ->
+        Text(
+            "Last time: " + last.mapNotNull(::weightLabel).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    repeat(exercise.sets) { set ->
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Set ${set + 1}", Modifier.width(64.dp), style = MaterialTheme.typography.bodyLarge)
+            OutlinedTextField(
+                value = weights.getOrElse(set) { "" },
+                onValueChange = { raw -> sanitizeWeight(raw)?.let { vm.setWeight(exerciseIndex, set, it) } },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { Text("0") },
+                suffix = { Text("kg") },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = if (set == exercise.sets - 1) ImeAction.Done else ImeAction.Next,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProgressionTip() {
+    Text(
+        "Hit the top of the rep range on every set? Add 2.5 kg on the barbell or 1-2 kg per dumbbell next time.",
+        Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Accepts digits with at most one decimal separator; returns null to reject the keystroke. */
+private fun sanitizeWeight(raw: String): String? {
+    val s = raw.replace(',', '.').trim()
+    if (s.length > 6) return null
+    return if (s.isEmpty() || Regex("""\d*\.?\d*""").matches(s)) s else null
+}
+
+@Composable
+private fun ExerciseGif(exercise: Exercise) {
+    val shape = RoundedCornerShape(16.dp)
+    val box = Modifier
+        .fillMaxWidth()
+        .heightIn(max = 300.dp)
+        .aspectRatio(4f / 3f)
+        .clip(shape)
+    val gif = exercise.gif
+    if (gif == null) {
+        GifPlaceholder(box, "No GIF for this exercise")
+        return
+    }
+    val model = if (gif.startsWith("http://") || gif.startsWith("https://")) gif else "file:///android_asset/$gif"
+    SubcomposeAsyncImage(
+        model = model,
+        contentDescription = exercise.name,
+        modifier = box.background(Color.White),
+        contentScale = ContentScale.Fit,
+        loading = { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() } },
+        error = { GifPlaceholder(Modifier.fillMaxSize(), "Couldn't load GIF") },
+    )
+}
+
+@Composable
+private fun GifPlaceholder(modifier: Modifier, label: String) {
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                painterResource(R.drawable.ic_fitness),
+                contentDescription = null,
+                Modifier.size(56.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Counts up from [startedAt] (wall clock), so it stays right after the app is closed and reopened. */
+@Composable
+fun ElapsedTimer(startedAt: Long, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyLarge) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(startedAt) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000 - (now - startedAt).mod(1000L))
+        }
+    }
+    Text(formatClock(now - startedAt), modifier, style = style)
+}
