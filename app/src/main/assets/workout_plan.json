@@ -4,7 +4,8 @@
     "schedules: one or more weekly schedules (switchable on the home screen). Days left out are rest days.",
     "reps is free text. gif: https:// URL or a file in app/src/main/assets/gifs/ written as \"gifs/name.gif\".",
     "weighted: false hides the weight fields. optional: true marks rows you can drop when tired.",
-    "Progression: hit the top of the rep range on every set -> add 2.5 kg (barbell) or 1-2 kg per dumbbell next session."
+    "Progression: hit the top of the rep range on every set -> tap \"Reps reached\"; next session recommends last weight + increment.",
+    "increment: kg added after \"Reps reached\" (default 2.5, the barbell step). Dumbbell rows use 1-2 kg per dumbbell."
   ],
   "schedules": [
     {
@@ -23,15 +24,15 @@
       "exercises": [
         { "name": "Bench press", "sets": 4, "reps": "6-10", "rest": "2 min", "gif": "gifs/bench_press.gif",
           "notes": "Bar touches mid-chest, feet planted, shoulder blades pinched. Warm up with 1-2 lighter sets first. Start a little below your 10-rep weight." },
-        { "name": "Dumbbell floor press", "sets": 3, "reps": "8-12", "rest": "60-90 s", "gif": "gifs/dumbbell_floor_press.gif",
+        { "name": "Dumbbell floor press", "increment": 2, "sets": 3, "reps": "8-12", "rest": "60-90 s", "gif": "gifs/dumbbell_floor_press.gif",
           "notes": "Lie on the floor, lower until upper arms touch it, press up. Swap for incline dumbbell press once the incline bench arrives." },
-        { "name": "Dumbbell fly", "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/dumbbell_fly.gif",
+        { "name": "Dumbbell fly", "increment": 1, "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/dumbbell_fly.gif",
           "notes": "Slight elbow bend, open arms wide to a chest stretch, hug back up. Go light." },
         { "name": "Push-ups", "sets": 2, "reps": "near failure", "rest": "60-90 s", "gif": "gifs/push_ups.gif", "weighted": false, "optional": true,
           "notes": "Body in a straight line, chest to just above the floor." },
         { "name": "Lying leg raise", "sets": 3, "reps": "8-12", "rest": "60-90 s", "gif": "gifs/lying_leg_raise.gif", "weighted": false,
           "notes": "Lie on the bench, hold the edge behind your head, raise legs to vertical, lower slowly. Bend knees if your lower back arches." },
-        { "name": "Dumbbell crunch", "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/dumbbell_crunch.gif", "optional": true,
+        { "name": "Dumbbell crunch", "increment": 2, "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/dumbbell_crunch.gif", "optional": true,
           "notes": "Hold a dumbbell on your chest, curl your ribs toward your hips." },
         { "name": "Plank", "sets": 3, "reps": "30-45 sec", "rest": "60 s", "gif": "gifs/plank.gif", "weighted": false,
           "notes": "Elbows under shoulders, squeeze glutes, no sagging hips." }
@@ -45,13 +46,13 @@
           "notes": "Hands about shoulder-width, elbows tucked, bar to lower chest. Warm up with 1-2 lighter sets first." },
         { "name": "Barbell curl", "sets": 3, "reps": "8-12", "rest": "60-90 s", "gif": "gifs/barbell_curl.gif",
           "notes": "Elbows pinned to your sides, no swinging." },
-        { "name": "Overhead dumbbell triceps extension", "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/overhead_triceps_extension.gif",
+        { "name": "Overhead dumbbell triceps extension", "increment": 2, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/overhead_triceps_extension.gif",
           "notes": "Both hands on one dumbbell behind your head, elbows forward, straighten up." },
-        { "name": "Seated dumbbell curl", "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/seated_dumbbell_curl.gif", "optional": true,
+        { "name": "Seated dumbbell curl", "increment": 1, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/seated_dumbbell_curl.gif", "optional": true,
           "notes": "Sit upright and curl one arm at a time. Swap for incline curl once the incline bench arrives." },
-        { "name": "Skull crusher", "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/skull_crusher.gif",
+        { "name": "Skull crusher", "increment": 2, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/skull_crusher.gif",
           "notes": "Lie on the bench, lower the weight toward your forehead by bending only the elbows." },
-        { "name": "Hammer curl", "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/hammer_curl.gif",
+        { "name": "Hammer curl", "increment": 1, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/hammer_curl.gif",
           "notes": "Palms face each other throughout, slow on the way down." },
         { "name": "Chin-ups", "sets": 3, "reps": "3-4", "rest": "90 s", "gif": "gifs/chin_ups.gif", "weighted": false, "optional": true,
           "notes": "Needs a bar. If you can't get reps, lower yourself for 4 seconds each." }
@@ -67,11 +68,11 @@
           "notes": "Barbell or dumbbells. Squeeze your glutes and don't lean back." },
         { "name": "Pull-ups", "sets": 3, "reps": "max (aim 4-5)", "rest": "90 s", "gif": "gifs/pull_ups.gif", "weighted": false,
           "notes": "Needs a bar. If you stall, lower yourself for 4 seconds each." },
-        { "name": "One-arm dumbbell row", "sets": 3, "reps": "10-12 / arm", "rest": "60-90 s", "gif": "gifs/one_arm_dumbbell_row.gif", "optional": true,
+        { "name": "One-arm dumbbell row", "increment": 2, "sets": 3, "reps": "10-12 / arm", "rest": "60-90 s", "gif": "gifs/one_arm_dumbbell_row.gif", "optional": true,
           "notes": "Hand and knee on the bench, pull the dumbbell toward your hip." },
-        { "name": "Dumbbell lateral raise", "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/lateral_raise.gif",
+        { "name": "Dumbbell lateral raise", "increment": 1, "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/lateral_raise.gif",
           "notes": "Go light, slight elbow bend, raise to shoulder height." },
-        { "name": "Bent-over dumbbell rear fly", "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/rear_fly.gif", "optional": true,
+        { "name": "Bent-over dumbbell rear fly", "increment": 1, "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/rear_fly.gif", "optional": true,
           "notes": "Hinge forward and open your arms like wings." }
       ]
     }

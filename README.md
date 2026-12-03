@@ -1,5 +1,7 @@
 # Workout
 
+> Working on the code? Start with `SPEC.md` for an overview of how the app is put together.
+
 Simple Android app: shows today's day and planned workout, walks through the exercises
 (sets, reps, GIF, weight per set), times each workout, and keeps a 30-day history.
 
@@ -12,6 +14,7 @@ Everything lives in `app/src/main/assets/workout_plan.json`:
 - `workouts[].exercises[]`: `name`, `sets`, `reps` (free text), optional `rest`, `notes`,
   `gif`, `weighted: false` for bodyweight/timed exercises (hides the weight fields) and
   `optional: true` for the rows you can drop when tired (shown with an "Optional" tag).
+- `increment`: kg the recommended weight goes up after you tap "Reps reached" (default 2.5).
 - `gif`: an `https://` URL, or drop a file into `app/src/main/assets/gifs/` and write `"gifs/squat.gif"`.
 
 After editing, rebuild and reinstall. History is kept (it is matched to exercises by name).
@@ -29,6 +32,8 @@ The APK ends up in `app/build/outputs/apk/debug/app-debug.apk` if you'd rather c
 - The timer runs from the moment you tap Start and keeps going if the app is closed or killed;
   reopening the app jumps back into the workout.
 - Weight fields are pre-filled with what you entered last time for that exercise.
+- Tap "Reps reached" when you hit the top of the rep range on every set. Next time, the "Recommended weight"
+  card (and the pre-filled fields) go up by that exercise's `increment`; otherwise it recommends last time's weight.
 - Back from a workout returns home with a "Resume" card; the ✕ discards the workout.
 - Data is stored on the phone only (`history.json` in the app's private storage).
 

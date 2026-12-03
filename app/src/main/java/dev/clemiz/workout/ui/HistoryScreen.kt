@@ -172,6 +172,9 @@ fun SessionDetailScreen(vm: WorkoutViewModel, screen: Screen.Detail) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (ex.repsReached) {
+                            Text("✓ Reps reached", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }

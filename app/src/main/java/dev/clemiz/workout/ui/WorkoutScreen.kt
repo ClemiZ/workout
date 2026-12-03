@@ -25,8 +25,11 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,6 +65,7 @@ import coil3.compose.SubcomposeAsyncImage
 import dev.clemiz.workout.R
 import dev.clemiz.workout.WorkoutViewModel
 import dev.clemiz.workout.data.Exercise
+import dev.clemiz.workout.data.formatKg
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -189,8 +193,15 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 
             if (exercise.weighted) {
                 Spacer(Modifier.height(16.dp))
+                WeightRecommendation(vm, index, exercise)
+                Spacer(Modifier.height(16.dp))
                 WeightInputs(vm, index, exercise, session.weights.getOrElse(index) { emptyList() })
-                ProgressionTip()
+                Spacer(Modifier.height(12.dp))
+                RepsReachedButton(
+                    reached = session.repsReached.getOrElse(index) { false },
+                    exercise = exercise,
+                    onToggle = { vm.toggleRepsReached(index) },
+                )
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -211,16 +222,50 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     }
 }
 
+/** Card above the weight fields: last weight used, or that plus the increment if the reps were reached last time. */
+@Composable
+private fun WeightRecommendation(vm: WorkoutViewModel, exerciseIndex: Int, exercise: Exercise) {
+    val rec = vm.recommendation(exercise)
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Recommended weight", style = MaterialTheme.typography.labelLarge)
+            if (rec == null) {
+                Text(
+                    "No weight logged yet. Pick one you can do for ${exercise.repsLabel} with good form.",
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                return@Column
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${rec.weight} kg",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                FilledTonalButton(onClick = { vm.setAllWeights(exerciseIndex, rec.weight) }) { Text("Use for all sets") }
+            }
+            Text(
+                if (rec.increased) "Reps reached last time at ${rec.lastTop} kg → +${formatKg(exercise.increment)} kg"
+                else "Same as last time",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "Last time: " + rec.lastWeights.mapNotNull(::weightLabel).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
+            )
+        }
+    }
+}
+
 @Composable
 private fun WeightInputs(vm: WorkoutViewModel, exerciseIndex: Int, exercise: Exercise, weights: List<String>) {
     Text("Weight", style = MaterialTheme.typography.titleMedium)
-    vm.lastWeights(exercise.name)?.let { last ->
-        Text(
-            "Last time: " + last.mapNotNull(::weightLabel).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
     Spacer(Modifier.height(8.dp))
     repeat(exercise.sets) { set ->
         Row(
@@ -244,10 +289,26 @@ private fun WeightInputs(vm: WorkoutViewModel, exerciseIndex: Int, exercise: Exe
     }
 }
 
+/** Toggle: tap when the top of the rep range was hit on every set, so next time's recommendation goes up. */
 @Composable
-private fun ProgressionTip() {
+private fun RepsReachedButton(reached: Boolean, exercise: Exercise, onToggle: () -> Unit) {
+    val modifier = Modifier.fillMaxWidth().height(52.dp)
+    if (reached) {
+        Button(
+            onClick = onToggle,
+            modifier = modifier,
+            colors = ButtonDefaults.buttonColors(containerColor = FinishGreen, contentColor = Color.White),
+        ) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Reps reached", fontWeight = FontWeight.Bold)
+        }
+    } else {
+        OutlinedButton(onClick = onToggle, modifier = modifier) { Text("Reps reached") }
+    }
     Text(
-        "Hit the top of the rep range on every set? Add 2.5 kg on the barbell or 1-2 kg per dumbbell next time.",
+        if (reached) "Next time's recommendation goes up by ${formatKg(exercise.increment)} kg. Tap again to undo."
+        else "Tap if you hit the top of the rep range on every set. Next time's recommendation goes up by ${formatKg(exercise.increment)} kg.",
         Modifier.padding(top = 4.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

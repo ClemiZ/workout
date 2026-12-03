@@ -6,8 +6,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** One weight entry per set; strings exactly as typed ("" = not entered). */
-data class ExerciseLog(val name: String, val reps: String, val weights: List<String>)
+/**
+ * One weight entry per set; strings exactly as typed ("" = not entered).
+ * [repsReached]: the user tapped "Reps reached" (top of the rep range on every set) → go heavier next time.
+ */
+data class ExerciseLog(val name: String, val reps: String, val weights: List<String>, val repsReached: Boolean = false)
 
 data class SessionLog(
     val startedAt: Long,
@@ -24,6 +27,8 @@ data class ActiveSession(
     val index: Int,
     /** weights[exercise][set] */
     val weights: List<List<String>>,
+    /** repsReached[exercise] */
+    val repsReached: List<Boolean> = List(weights.size) { false },
 )
 
 class Store(context: Context) {
@@ -47,6 +52,9 @@ class Store(context: Context) {
             weights = o.getJSONArray("weights").let { arr ->
                 (0 until arr.length()).map { arr.getJSONArray(it).toStrings() }
             },
+            // Missing in sessions saved before "Reps reached" existed.
+            repsReached = o.optJSONArray("repsReached")?.let { arr -> (0 until arr.length()).map { arr.getBoolean(it) } }
+                ?: List(o.getJSONArray("weights").length()) { false },
         )
     }
 
@@ -60,6 +68,7 @@ class Store(context: Context) {
             .put("startedAt", session.startedAt)
             .put("index", session.index)
             .put("weights", JSONArray(session.weights.map { JSONArray(it) }))
+            .put("repsReached", JSONArray(session.repsReached))
         write(activeFile, o.toString())
     }
 
@@ -70,6 +79,7 @@ class Store(context: Context) {
         .put("workoutName", s.workoutName)
         .put("exercises", JSONArray(s.exercises.map { e ->
             JSONObject().put("name", e.name).put("reps", e.reps).put("weights", JSONArray(e.weights))
+                .put("repsReached", e.repsReached)
         }))
 
     private fun sessionFromJson(o: JSONObject) = SessionLog(
@@ -80,7 +90,12 @@ class Store(context: Context) {
         exercises = o.getJSONArray("exercises").let { arr ->
             (0 until arr.length()).map {
                 val e = arr.getJSONObject(it)
-                ExerciseLog(e.getString("name"), e.optString("reps"), e.getJSONArray("weights").toStrings())
+                ExerciseLog(
+                    e.getString("name"),
+                    e.optString("reps"),
+                    e.getJSONArray("weights").toStrings(),
+                    e.optBoolean("repsReached", false),
+                )
             }
         },
     )

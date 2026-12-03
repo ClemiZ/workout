@@ -7,12 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.clemiz.workout.data.ActiveSession
+import dev.clemiz.workout.data.Exercise
 import dev.clemiz.workout.data.ExerciseLog
 import dev.clemiz.workout.data.Plan
 import dev.clemiz.workout.data.PlanLoader
+import dev.clemiz.workout.data.Recommendation
 import dev.clemiz.workout.data.SessionLog
 import dev.clemiz.workout.data.Store
 import dev.clemiz.workout.data.Workout
+import dev.clemiz.workout.data.addKg
+import dev.clemiz.workout.data.recommend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,10 +77,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
     fun lastSessionOf(workoutId: String): SessionLog? = history.firstOrNull { it.workoutId == workoutId }
 
-    /** Weights from the most recent session that included this exercise. */
-    fun lastWeights(exerciseName: String): List<String>? = history.firstNotNullOfOrNull { s ->
-        s.exercises.firstOrNull { it.name == exerciseName }?.weights?.takeIf { w -> w.any { it.isNotBlank() } }
+    /** The exercise's log from the most recent session that has at least one weight entered for it. */
+    fun lastLog(exerciseName: String): ExerciseLog? = history.firstNotNullOfOrNull { s ->
+        s.exercises.firstOrNull { it.name == exerciseName }?.takeIf { e -> e.weights.any { it.isNotBlank() } }
     }
+
+    /** Last weight used, plus the exercise's increment if "Reps reached" was tapped last time. */
+    fun recommendation(exercise: Exercise): Recommendation? = recommend(exercise, lastLog(exercise.name))
 
     fun navigate(to: Screen) {
         screen = to
@@ -87,12 +94,18 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             screen = Screen.Workout
             return
         }
+        // Pre-fill each set with last time's weight, bumped by the increment if the reps were reached.
         val weights = workout.exercises.map { ex ->
             if (!ex.weighted) return@map List(ex.sets) { "" }
-            val last = lastWeights(ex.name)
-            List(ex.sets) { i -> last?.getOrNull(i) ?: last?.lastOrNull { it.isNotBlank() } ?: "" }
+            val log = lastLog(ex.name)
+            val last = log?.weights
+            List(ex.sets) { i ->
+                val w = last?.getOrNull(i)?.takeIf { it.isNotBlank() } ?: last?.lastOrNull { it.isNotBlank() } ?: ""
+                if (log?.repsReached == true) addKg(w, ex.increment) else w
+            }
         }
-        updateActive(ActiveSession(workout.id, System.currentTimeMillis(), 0, weights))
+        val repsReached = List(workout.exercises.size) { false }
+        updateActive(ActiveSession(workout.id, System.currentTimeMillis(), 0, weights, repsReached))
         screen = Screen.Workout
     }
 
@@ -110,6 +123,18 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         updateActive(a.copy(weights = weights))
     }
 
+    /** Puts the same weight into every set of one exercise (the "Use" button on the recommendation). */
+    fun setAllWeights(exercise: Int, value: String) {
+        val a = active ?: return
+        updateActive(a.copy(weights = a.weights.mapIndexed { i, sets -> if (i == exercise) sets.map { value } else sets }))
+    }
+
+    fun toggleRepsReached(exercise: Int) {
+        val a = active ?: return
+        val flags = List(a.weights.size) { i -> a.repsReached.getOrElse(i) { false } }
+        updateActive(a.copy(repsReached = flags.mapIndexed { i, f -> if (i == exercise) !f else f }))
+    }
+
     fun finishWorkout() {
         val a = active ?: return
         val workout = activeWorkout ?: return
@@ -119,7 +144,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             workoutId = workout.id,
             workoutName = workout.name,
             exercises = workout.exercises.mapIndexed { i, ex ->
-                ExerciseLog(ex.name, ex.reps, if (ex.weighted) a.weights.getOrElse(i) { emptyList() } else emptyList())
+                if (ex.weighted) {
+                    ExerciseLog(ex.name, ex.reps, a.weights.getOrElse(i) { emptyList() }, a.repsReached.getOrElse(i) { false })
+                } else {
+                    ExerciseLog(ex.name, ex.reps, emptyList())
+                }
             },
         )
         history = listOf(session) + history

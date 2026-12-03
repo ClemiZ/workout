@@ -15,6 +15,8 @@ data class Exercise(
     val weighted: Boolean,
     /** Can be dropped when tired (red rows in the plan). */
     val optional: Boolean,
+    /** kg added to the recommended weight after a session where "Reps reached" was tapped. */
+    val increment: Double,
 ) {
     /** "8-12 reps", but "30-45 sec" / "near failure" stay as written. */
     val repsLabel: String get() = repsLabel(reps)
@@ -33,6 +35,7 @@ data class Plan(val schedules: List<Schedule>, val workouts: Map<String, Workout
 
 object PlanLoader {
     private const val FILE = "workout_plan.json"
+    private const val DEFAULT_INCREMENT = 2.5
 
     /** Reads assets/workout_plan.json. Errors carry a message meant for whoever edits the file. */
     fun load(context: Context): Result<Plan> = runCatching {
@@ -57,6 +60,7 @@ object PlanLoader {
                         gif = e.optString("gif").ifBlank { null },
                         weighted = e.optBoolean("weighted", true),
                         optional = e.optBoolean("optional", false),
+                        increment = e.optDouble("increment", DEFAULT_INCREMENT).takeIf { it > 0 } ?: DEFAULT_INCREMENT,
                     )
                 }
                 val id = w.getString("id")
