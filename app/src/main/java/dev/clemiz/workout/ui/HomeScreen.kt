@@ -99,8 +99,8 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                         Text("In progress", style = MaterialTheme.typography.labelLarge)
                         Text(w?.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Running for ")
-                            ElapsedTimer(active.startedAt, style = MaterialTheme.typography.bodyLarge)
+                            Text(if (active.isPaused) "Paused at " else "Running for ")
+                            ElapsedTimer(active, style = MaterialTheme.typography.bodyLarge)
                         }
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = { vm.navigate(Screen.Workout) }, Modifier.fillMaxWidth()) {

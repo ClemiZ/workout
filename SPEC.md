@@ -63,6 +63,9 @@ Detail → History (or Home if `justFinished`), Home → closes the app.
    was set last time, each pre-filled weight is increased by the exercise's `increment`.
 2. **During**: one exercise per page with Previous/Next; the last page has Finish. The screen stays on.
    The timer is wall-clock based (`startedAt`), so it is right after the app is killed and reopened.
+   The pause button next to it (`togglePause`) stops the timer: `pausedAt` marks when the current pause began
+   and `pausedMs` sums finished pauses; elapsed = (`pausedAt` or now) − `startedAt` − `pausedMs`. Paused time is
+   left out of the saved duration. Home shows "Paused at" instead of "Running for".
    Every change is written to `active_session.json` immediately; on launch, a saved session reopens the
    Workout screen (dropped if its workout id no longer exists in the plan).
 3. **Weighted exercises** show, top to bottom:

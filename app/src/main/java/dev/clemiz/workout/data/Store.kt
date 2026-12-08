@@ -29,7 +29,16 @@ data class ActiveSession(
     val weights: List<List<String>>,
     /** repsReached[exercise] */
     val repsReached: List<Boolean> = List(weights.size) { false },
-)
+    /** Total time spent in finished pauses. */
+    val pausedMs: Long = 0,
+    /** Wall-clock time the current pause began; null while the timer is running. */
+    val pausedAt: Long? = null,
+) {
+    val isPaused: Boolean get() = pausedAt != null
+
+    /** Workout time at wall-clock [now], not counting pauses. */
+    fun elapsedAt(now: Long): Long = ((pausedAt ?: now) - startedAt - pausedMs).coerceAtLeast(0)
+}
 
 class Store(context: Context) {
     private val historyFile = AtomicFile(File(context.filesDir, "history.json"))
@@ -55,6 +64,9 @@ class Store(context: Context) {
             // Missing in sessions saved before "Reps reached" existed.
             repsReached = o.optJSONArray("repsReached")?.let { arr -> (0 until arr.length()).map { arr.getBoolean(it) } }
                 ?: List(o.getJSONArray("weights").length()) { false },
+            // Missing in sessions saved before pausing existed.
+            pausedMs = o.optLong("pausedMs", 0),
+            pausedAt = if (o.has("pausedAt")) o.getLong("pausedAt") else null,
         )
     }
 
@@ -69,6 +81,8 @@ class Store(context: Context) {
             .put("index", session.index)
             .put("weights", JSONArray(session.weights.map { JSONArray(it) }))
             .put("repsReached", JSONArray(session.repsReached))
+            .put("pausedMs", session.pausedMs)
+        session.pausedAt?.let { o.put("pausedAt", it) }
         write(activeFile, o.toString())
     }
 

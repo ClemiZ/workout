@@ -135,12 +135,22 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         updateActive(a.copy(repsReached = flags.mapIndexed { i, f -> if (i == exercise) !f else f }))
     }
 
+    fun togglePause() {
+        val a = active ?: return
+        val now = System.currentTimeMillis()
+        val pausedAt = a.pausedAt
+        updateActive(
+            if (pausedAt == null) a.copy(pausedAt = now)
+            else a.copy(pausedAt = null, pausedMs = a.pausedMs + (now - pausedAt).coerceAtLeast(0))
+        )
+    }
+
     fun finishWorkout() {
         val a = active ?: return
         val workout = activeWorkout ?: return
         val session = SessionLog(
             startedAt = a.startedAt,
-            durationMs = System.currentTimeMillis() - a.startedAt,
+            durationMs = a.elapsedAt(System.currentTimeMillis()),
             workoutId = workout.id,
             workoutName = workout.name,
             exercises = workout.exercises.mapIndexed { i, ex ->
