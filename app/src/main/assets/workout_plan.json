@@ -58,8 +58,8 @@
           "notes": "Lie on the bench, lower the weight toward your forehead by bending only the elbows." },
         { "name": "Hammer curl", "increment": 1, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/hammer_curl.gif",
           "notes": "Palms face each other throughout, slow on the way down." },
-        { "name": "Chin-ups", "sets": 3, "reps": "3-4", "rest": "90 s", "gif": "gifs/chin_ups.gif", "weighted": false, "optional": true,
-          "notes": "Needs a bar. If you can't get reps, lower yourself for 4 seconds each." }
+        { "name": "Chin-ups", "sets": 3, "reps": "max (aim 5-8)", "rest": "90 s", "gif": "gifs/chin_ups.gif", "weighted": false, "optional": true,
+          "notes": "Palms facing you, hands about shoulder-width. Full reps only: start from a dead hang with straight arms, chin over the bar, lower under control, no swinging. If you can't get reps, lower yourself for 4 seconds each." }
       ]
     },
     {
@@ -72,8 +72,10 @@
           "notes": "Barbell or dumbbells. Squeeze your glutes and don't lean back." },
         { "name": "Romanian deadlift", "sets": 3, "reps": "8-10", "rest": "2 min", "gif": "gifs/romanian_deadlift.gif",
           "notes": "Start standing with the bar (deadlift it off the floor). Soft knees, push your hips back and slide the bar down your thighs until you feel your hamstrings stretch, around mid-shin. Back flat the whole time, then drive your hips forward to stand. Start light." },
-        { "name": "Pull-ups", "sets": 3, "reps": "max (aim 4-5)", "rest": "90 s", "gif": "gifs/pull_ups.gif", "weighted": false,
-          "notes": "Needs a bar. If you stall, lower yourself for 4 seconds each." },
+        { "name": "Chin-ups", "sets": 3, "reps": "max (aim 5-8)", "rest": "90 s", "gif": "gifs/chin_ups.gif", "weighted": false,
+          "notes": "Palms facing you, hands about shoulder-width. Full reps only: start from a dead hang with straight arms, chin over the bar, lower under control, no swinging." },
+        { "name": "Pull-up negatives", "sets": 1, "reps": "2-3 slow reps", "rest": "90 s", "gif": "gifs/pull_ups.gif", "weighted": false,
+          "notes": "Overhand grip, a bit wider than your shoulders. Jump or step up so your chin is over the bar, then lower yourself over 4-5 seconds to a dead hang. Once you can do about 8 clean chin-ups, try regular pull-ups again." },
         { "name": "One-arm dumbbell row", "increment": 2, "sets": 3, "reps": "10-12 / arm", "rest": "60-90 s", "gif": "gifs/one_arm_dumbbell_row.gif", "optional": true,
           "notes": "Hand and knee on the bench, pull the dumbbell toward your hip." },
         { "name": "Dumbbell lateral raise", "increment": 1, "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/lateral_raise.gif",
