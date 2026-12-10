@@ -66,6 +66,8 @@
           "notes": "Hinge to about 45°, keep your back flat, pull the bar to your lower ribs. Warm up with 1-2 lighter sets first." },
         { "name": "Standing overhead press", "sets": 3, "reps": "8-10", "rest": "90 s", "gif": "gifs/overhead_press.gif",
           "notes": "Barbell or dumbbells. Squeeze your glutes and don't lean back." },
+        { "name": "Romanian deadlift", "sets": 3, "reps": "8-10", "rest": "2 min", "gif": "gifs/romanian_deadlift.gif",
+          "notes": "Start standing with the bar (deadlift it off the floor). Soft knees, push your hips back and slide the bar down your thighs until you feel your hamstrings stretch, around mid-shin. Back flat the whole time, then drive your hips forward to stand. Start light." },
         { "name": "Pull-ups", "sets": 3, "reps": "max (aim 4-5)", "rest": "90 s", "gif": "gifs/pull_ups.gif", "weighted": false,
           "notes": "Needs a bar. If you stall, lower yourself for 4 seconds each." },
         { "name": "One-arm dumbbell row", "increment": 2, "sets": 3, "reps": "10-12 / arm", "rest": "60-90 s", "gif": "gifs/one_arm_dumbbell_row.gif", "optional": true,
