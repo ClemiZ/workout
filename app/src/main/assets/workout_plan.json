@@ -26,6 +26,8 @@
           "notes": "Bar touches mid-chest, feet planted, shoulder blades pinched. Warm up with 1-2 lighter sets first. Start a little below your 10-rep weight." },
         { "name": "Incline dumbbell press", "increment": 2, "sets": 3, "reps": "8-12", "rest": "60-90 s", "gif": "gifs/incline_dumbbell_press.gif",
           "notes": "Bench at 30-45°. Press the dumbbells up over your upper chest, lower until your elbows are just below the bench. Start a bit lighter than your floor press weight." },
+        { "name": "Bulgarian split squat", "increment": 2, "sets": 3, "reps": "8-12 / leg", "rest": "90 s", "gif": "gifs/bulgarian_split_squat.gif",
+          "notes": "Rear foot on the bench, front foot far enough forward that your knee stays roughly over your foot. Dumbbells at your sides, lower straight down until the back knee nearly touches the floor. Weight is per dumbbell; start with just your bodyweight to find your balance." },
         { "name": "Dumbbell fly", "increment": 1, "sets": 3, "reps": "12-15", "rest": "60-90 s", "gif": "gifs/dumbbell_fly.gif",
           "notes": "Slight elbow bend, open arms wide to a chest stretch, hug back up. Go light." },
         { "name": "Push-ups", "sets": 2, "reps": "near failure", "rest": "60-90 s", "gif": "gifs/push_ups.gif", "weighted": false, "optional": true,
