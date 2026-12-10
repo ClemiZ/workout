@@ -48,6 +48,8 @@
           "notes": "Hands about shoulder-width, elbows tucked, bar to lower chest. Warm up with 1-2 lighter sets first." },
         { "name": "Barbell curl", "sets": 3, "reps": "8-12", "rest": "60-90 s", "gif": "gifs/barbell_curl.gif",
           "notes": "Elbows pinned to your sides, no swinging." },
+        { "name": "Goblet squat", "increment": 2, "sets": 3, "reps": "10-15", "rest": "90 s", "gif": "gifs/goblet_squat.gif",
+          "notes": "Hold one dumbbell upright against your chest by the top end. Feet a bit wider than shoulders, sit down between your heels as deep as you can with a straight back and chest up, then stand." },
         { "name": "Overhead dumbbell triceps extension", "increment": 2, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/overhead_triceps_extension.gif",
           "notes": "Both hands on one dumbbell behind your head, elbows forward, straighten up." },
         { "name": "Incline dumbbell curl", "increment": 1, "sets": 3, "reps": "10-12", "rest": "60-90 s", "gif": "gifs/incline_dumbbell_curl.gif", "optional": true,
