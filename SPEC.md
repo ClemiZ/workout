@@ -21,7 +21,7 @@ There is no backend, account, or network use except loading GIFs from `https://`
 |---|---|
 | `app/src/main/assets/workout_plan.json` | The plan: schedules, workouts, exercises. Edited by hand. |
 | `app/src/main/assets/gifs/` | Bundled exercise GIFs (public domain, free-exercise-db). |
-| `data/Plan.kt` | `Exercise`, `Workout`, `Schedule`, `Plan` models and `PlanLoader` (JSON → models, with readable errors). |
+| `data/Plan.kt` | `Exercise`, `Workout`, `Schedule`, `Plan` models and `PlanLoader` (JSON ↔ models with readable errors; loads the in-app edited copy if there is one, `save`, `reset`). |
 | `data/Store.kt` | `ExerciseLog`, `SessionLog`, `ActiveSession` and `Store` (JSON persistence via `AtomicFile`). |
 | `data/Progression.kt` | Weight recommendation logic: `recommend()`, `addKg()`, `formatKg()`. |
 | `WorkoutViewModel.kt` | All app state and actions; `Screen` sealed interface for navigation. |
@@ -31,6 +31,7 @@ There is no backend, account, or network use except loading GIFs from `https://`
 | `ui/HomeScreen.kt` | Today's workout card, Resume card, week overview, schedule switcher, start any workout. |
 | `ui/WorkoutScreen.kt` | The active workout: one exercise per page, timer, recommendation, weights, Reps reached. |
 | `ui/HistoryScreen.kt` | Last-30-days list and the session detail screen (also shown right after finishing). |
+| `ui/EditorScreen.kt` | Workout editor: workout list, one workout's exercises (reorder/delete/add), exercise form, GIF picker. |
 | `ui/Format.kt` | Clock, duration, date and weight formatting. |
 | `ui/Theme.kt` | Material theme (dynamic colour on Android 12+), `FinishGreen`. |
 
@@ -47,14 +48,27 @@ There is no backend, account, or network use except loading GIFs from `https://`
   or `gifs/x.gif` asset path), `weighted` (default `true`; `false` hides weights, the recommendation and Reps reached),
   `optional` (default `false`; shows an "Optional" chip), `increment` (kg, default `2.5`; added to the
   recommended weight after Reps reached).
-- Keys starting with `_` (like `_help`) are ignored.
+- Keys starting with `_` (like `_help`) are ignored. Every workout needs at least one exercise.
+
+### In-app editing
+
+The pencil on Home opens the workout editor (`Editor` → `EditWorkout(id)` → `EditExercise(id, index | null)`).
+Exercises can be added, edited, moved up/down and deleted (the last one can't be). The first edit copies the
+whole plan to `filesDir/workout_plan.json`, which `PlanLoader` then uses instead of the asset; schedules are not
+editable in the app. **Reset to bundled plan** deletes the copy. While the copy exists, hand edits to the asset
+have no effect: the editor shows a note when the asset's hash differs from the one saved at the first edit
+(SharedPreferences `settings` → `bundledPlanHash`). If the copy can't be parsed, the plan error screen offers the reset.
+Editing is blocked while a workout is in progress, because `ActiveSession` stores weights by exercise position.
+Renaming an exercise warns that history is matched by name.
 
 ## Navigation
 
-`Screen` in `WorkoutViewModel.kt`: `Home`, `Workout`, `History`, `Detail(startedAt, justFinished)`.
+`Screen` in `WorkoutViewModel.kt`: `Home`, `Workout`, `History`, `Detail(startedAt, justFinished)`, `Editor`,
+`EditWorkout(workoutId)`, `EditExercise(workoutId, index)`.
 No navigation library; `AppRoot` renders by `vm.screen`, and system back calls `vm.back()`:
 Workout → Home (session keeps running, Home shows Resume), History → Home,
-Detail → History (or Home if `justFinished`), Home → closes the app.
+Detail → History (or Home if `justFinished`), Editor → Home, EditWorkout → Editor,
+EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes the app.
 
 ## Workout flow
 
@@ -69,6 +83,8 @@ Detail → History (or Home if `justFinished`), Home → closes the app.
    - **Recommended weight** card: the heaviest weight from the last session that logged weights for this exercise;
      if Reps reached was tapped in that session, that weight + `increment`. It shows why ("Same as last time" or
      "Reps reached last time at X kg → +Y kg"), last time's per-set weights, and a **Use for all sets** button.
+     After tapping it, the button becomes **Undo** (restores the weights from before) for as long as every set still
+     holds the recommended weight. The pre-tap weights are kept in memory only (`weightsBeforeUseAll`).
      With no history it prompts the user to pick a starting weight.
    - Per-set weight fields (kg, decimal, comma accepted, max 6 characters).
    - **Reps reached** toggle: tap when the top of the rep range was hit on every set. Tap again to undo.
@@ -85,6 +101,7 @@ All files are in the app's private `filesDir`, written atomically on a single IO
   store empty `weights` and `repsReached: false`. All sessions are kept; the History screen shows the last 30 days.
 - `active_session.json`: `{ workoutId, startedAt, index, weights: [[string]], repsReached: [bool] }`, deleted when the
   workout ends.
+- `workout_plan.json`: the in-app edited plan, same format as the asset (see "In-app editing").
 - Older files without `repsReached` load as `false`. Keep new fields optional with defaults so existing data loads.
 
 ## Conventions

@@ -19,6 +19,10 @@ Everything lives in `app/src/main/assets/workout_plan.json`:
 
 After editing, rebuild and reinstall. History is kept (it is matched to exercises by name).
 
+You can also edit workouts on the phone: the pencil on the home screen lets you add, edit, reorder and delete
+exercises. Those edits are saved on the phone and replace this file until you tap **Reset to bundled plan**
+in the editor, so edits made here after that won't show up until you reset.
+
 ## Build & install
 
 ```sh
@@ -34,6 +38,7 @@ The APK ends up in `app/build/outputs/apk/debug/app-debug.apk` if you'd rather c
 - Weight fields are pre-filled with what you entered last time for that exercise.
 - Tap "Reps reached" when you hit the top of the rep range on every set. Next time, the "Recommended weight"
   card (and the pre-filled fields) go up by that exercise's `increment`; otherwise it recommends last time's weight.
+- "Use for all sets" turns into "Undo" so you can put back the weights you had before.
 - Back from a workout returns home with a "Resume" card; the ✕ discards the workout.
 - Data is stored on the phone only (`history.json` in the app's private storage).
 
