@@ -28,18 +28,42 @@ sealed interface Screen {
     data object Workout : Screen
     data object History : Screen
     data class Detail(val startedAt: Long, val justFinished: Boolean = false) : Screen
+    /** Workout editor: list of workouts. */
+    data object Editor : Screen
+    data class EditWorkout(val workoutId: String) : Screen
+    /** [index] null = add a new exercise at the end. */
+    data class EditExercise(val workoutId: String, val index: Int?) : Screen
 }
 
-class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
+class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
     private val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
 
     /** All disk writes go through one thread so they land in order. */
     private val io = Dispatchers.IO.limitedParallelism(1)
 
-    private val planResult = PlanLoader.load(app)
-    val plan: Plan? = planResult.getOrNull()
-    val planError: String? = planResult.exceptionOrNull()?.let { it.message ?: it.toString() }
+    var plan by mutableStateOf<Plan?>(null); private set
+    var planError by mutableStateOf<String?>(null); private set
+
+    /** True when the plan in use was changed in the app's editor (and is saved on the phone). */
+    var planEdited by mutableStateOf(false); private set
+
+    /** The bundled workout_plan.json changed since the in-app edits were made, so those edits hide it. */
+    var bundledPlanChanged by mutableStateOf(false); private set
+
+    private fun loadPlan() {
+        val result = PlanLoader.load(app)
+        plan = result.getOrNull()
+        planError = result.exceptionOrNull()?.let { it.message ?: it.toString() }
+        planEdited = PlanLoader.isEdited(app)
+        bundledPlanChanged = planEdited && prefs.getString("bundledPlanHash", null) != bundledHash()
+    }
+
+    private fun bundledHash(): String = runCatching { PlanLoader.bundledText(app).hashCode().toString() }.getOrDefault("")
+
+    init {
+        loadPlan()
+    }
 
     var loaded by mutableStateOf(false); private set
     var screen by mutableStateOf<Screen>(Screen.Home); private set
@@ -185,6 +209,45 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.History
     }
 
+    // --- Workout editor. Editing is blocked while a workout is in progress, because the session's weights are
+    // stored by exercise position.
+
+    /** Adds [exercise] at the end ([index] null) or replaces the one at [index]. */
+    fun saveExercise(workoutId: String, index: Int?, exercise: Exercise) = editWorkout(workoutId) { list ->
+        if (index == null) list + exercise else list.mapIndexed { i, e -> if (i == index) exercise else e }
+    }
+
+    fun moveExercise(workoutId: String, from: Int, to: Int) = editWorkout(workoutId) { list ->
+        if (to !in list.indices) list else list.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    fun deleteExercise(workoutId: String, index: Int) = editWorkout(workoutId) { list ->
+        if (list.size <= 1) list else list.filterIndexed { i, _ -> i != index }
+    }
+
+    private fun editWorkout(workoutId: String, change: (List<Exercise>) -> List<Exercise>) {
+        val p = plan ?: return
+        if (active != null) return
+        val w = p.workouts[workoutId] ?: return
+        val updated = p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = change(w.exercises))))
+        plan = updated
+        // A fresh edit keeps whatever the bundled plan is now as "seen", so the "bundled plan changed" note only
+        // shows when workout_plan.json is changed after this.
+        if (!planEdited) prefs.edit().putString("bundledPlanHash", bundledHash()).apply()
+        planEdited = true
+        viewModelScope.launch(io) { PlanLoader.save(app, updated) }
+    }
+
+    /** Throws away the in-app edits and goes back to the bundled workout_plan.json. */
+    fun resetPlan() {
+        if (active != null) return
+        viewModelScope.launch {
+            withContext(io) { PlanLoader.reset(app) }
+            loadPlan()
+            plan?.let { scheduleIndex = scheduleIndex.coerceIn(0, it.schedules.size - 1) }
+        }
+    }
+
     /** Where the system back gesture goes. Returns false when the app should close. */
     fun back(): Boolean {
         screen = when (val s = screen) {
@@ -192,6 +255,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Workout -> Screen.Home // the workout keeps running; Home shows "Resume"
             Screen.History -> Screen.Home
             is Screen.Detail -> if (s.justFinished) Screen.Home else Screen.History
+            Screen.Editor -> Screen.Home
+            is Screen.EditWorkout -> Screen.Editor
+            is Screen.EditExercise -> Screen.EditWorkout(s.workoutId)
         }
         return true
     }

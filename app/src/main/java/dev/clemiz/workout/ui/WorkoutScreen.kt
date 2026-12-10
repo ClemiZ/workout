@@ -169,7 +169,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             Text(exercise.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
 
-            ExerciseGif(exercise)
+            ExerciseGif(exercise.gif, exercise.name)
 
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -326,15 +326,15 @@ private fun sanitizeWeight(raw: String): String? {
     return if (s.isEmpty() || Regex("""\d*\.?\d*""").matches(s)) s else null
 }
 
+/** [gif]: https:// URL or assets path like "gifs/squat.gif". Also used as a preview in the exercise editor. */
 @Composable
-private fun ExerciseGif(exercise: Exercise) {
+internal fun ExerciseGif(gif: String?, description: String) {
     val shape = RoundedCornerShape(16.dp)
     val box = Modifier
         .fillMaxWidth()
         .heightIn(max = 300.dp)
         .aspectRatio(4f / 3f)
         .clip(shape)
-    val gif = exercise.gif
     if (gif == null) {
         GifPlaceholder(box, "No GIF for this exercise")
         return
@@ -342,7 +342,7 @@ private fun ExerciseGif(exercise: Exercise) {
     val model = if (gif.startsWith("http://") || gif.startsWith("https://")) gif else "file:///android_asset/$gif"
     SubcomposeAsyncImage(
         model = model,
-        contentDescription = exercise.name,
+        contentDescription = description,
         modifier = box.background(Color.White),
         contentScale = ContentScale.Fit,
         loading = { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() } },

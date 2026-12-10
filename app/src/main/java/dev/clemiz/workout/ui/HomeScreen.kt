@@ -63,6 +63,9 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             TopAppBar(
                 title = { Text("Workout") },
                 actions = {
+                    IconButton(onClick = { vm.navigate(Screen.Editor) }) {
+                        Icon(painterResource(R.drawable.ic_edit), contentDescription = "Edit workouts")
+                    }
                     IconButton(onClick = { vm.navigate(Screen.History) }) {
                         Icon(painterResource(R.drawable.ic_history), contentDescription = "History")
                     }
