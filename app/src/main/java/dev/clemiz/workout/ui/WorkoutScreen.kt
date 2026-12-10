@@ -247,7 +247,11 @@ private fun WeightRecommendation(vm: WorkoutViewModel, exerciseIndex: Int, exerc
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                FilledTonalButton(onClick = { vm.setAllWeights(exerciseIndex, rec.weight) }) { Text("Use for all sets") }
+                if (vm.canUndoUseAll(exerciseIndex, rec.weight)) {
+                    OutlinedButton(onClick = { vm.undoUseAll(exerciseIndex) }) { Text("Undo") }
+                } else {
+                    FilledTonalButton(onClick = { vm.setAllWeights(exerciseIndex, rec.weight) }) { Text("Use for all sets") }
+                }
             }
             Text(
                 if (rec.increased) "Reps reached last time at ${rec.lastTop} kg → +${formatKg(exercise.increment)} kg"

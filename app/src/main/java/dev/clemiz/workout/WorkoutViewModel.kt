@@ -2,6 +2,7 @@ package dev.clemiz.workout
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -123,10 +124,24 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         updateActive(a.copy(weights = weights))
     }
 
+    /** Weights per exercise from just before "Use for all sets" was tapped, for Undo. Not persisted. */
+    private val weightsBeforeUseAll = mutableStateMapOf<Int, List<String>>()
+
     /** Puts the same weight into every set of one exercise (the "Use" button on the recommendation). */
     fun setAllWeights(exercise: Int, value: String) {
         val a = active ?: return
+        weightsBeforeUseAll[exercise] = a.weights.getOrElse(exercise) { emptyList() }
         updateActive(a.copy(weights = a.weights.mapIndexed { i, sets -> if (i == exercise) sets.map { value } else sets }))
+    }
+
+    /** True while the exercise still holds what "Use for all sets" put in, so Undo can put the old weights back. */
+    fun canUndoUseAll(exercise: Int, value: String): Boolean =
+        weightsBeforeUseAll.containsKey(exercise) && active?.weights?.getOrNull(exercise)?.all { it == value } == true
+
+    fun undoUseAll(exercise: Int) {
+        val a = active ?: return
+        val before = weightsBeforeUseAll.remove(exercise) ?: return
+        updateActive(a.copy(weights = a.weights.mapIndexed { i, sets -> if (i == exercise) before else sets }))
     }
 
     fun toggleRepsReached(exercise: Int) {
@@ -182,6 +197,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun updateActive(session: ActiveSession?) {
+        if (session?.startedAt != active?.startedAt) weightsBeforeUseAll.clear() // workout started or ended
         active = session
         viewModelScope.launch(io) { store.saveActive(session) }
     }
