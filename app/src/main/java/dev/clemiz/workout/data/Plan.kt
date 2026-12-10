@@ -1,7 +1,10 @@
 package dev.clemiz.workout.data
 
 import android.content.Context
+import android.util.AtomicFile
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.time.DayOfWeek
 
 data class Exercise(
@@ -33,15 +36,62 @@ data class Plan(val schedules: List<Schedule>, val workouts: Map<String, Workout
         schedules.getOrNull(schedule)?.days?.get(day)?.let { workouts[it] }
 }
 
+/**
+ * The plan ships in assets/workout_plan.json. Once it is changed in the app's editor, the edited copy is saved to
+ * filesDir/workout_plan.json and used instead, until [reset] deletes it.
+ */
 object PlanLoader {
     private const val FILE = "workout_plan.json"
     private const val DEFAULT_INCREMENT = 2.5
 
-    /** Reads assets/workout_plan.json. Errors carry a message meant for whoever edits the file. */
+    private fun editedFile(context: Context) = AtomicFile(File(context.filesDir, FILE))
+
+    fun isEdited(context: Context): Boolean = editedFile(context).baseFile.exists()
+
+    fun bundledText(context: Context): String = context.assets.open(FILE).bufferedReader().use { it.readText() }
+
+    /** The edited copy if there is one, else the bundled plan. Errors carry a message meant for whoever edits the file. */
     fun load(context: Context): Result<Plan> = runCatching {
-        val text = context.assets.open(FILE).bufferedReader().use { it.readText() }
+        val edited = editedFile(context)
+        val text = if (edited.baseFile.exists()) edited.readFully().decodeToString() else bundledText(context)
         parse(JSONObject(text))
     }
+
+    fun save(context: Context, plan: Plan) {
+        val file = editedFile(context)
+        val out = file.startWrite()
+        try {
+            out.write(toJson(plan).toString(2).encodeToByteArray())
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+            throw e
+        }
+    }
+
+    /** Drops the in-app edits; the bundled plan is used again. */
+    fun reset(context: Context) = editedFile(context).delete()
+
+    private fun toJson(plan: Plan): JSONObject = JSONObject()
+        .put("schedules", JSONArray(plan.schedules.map { s ->
+            JSONObject().put("name", s.name).put("days", JSONObject().apply { s.days.forEach { (d, id) -> put(d.name, id) } })
+        }))
+        .put("workouts", JSONArray(plan.workouts.values.map { w ->
+            JSONObject().put("id", w.id).put("name", w.name).put("exercises", JSONArray(w.exercises.map { e ->
+                JSONObject()
+                    .put("name", e.name)
+                    .put("sets", e.sets)
+                    .put("reps", e.reps)
+                    .apply {
+                        e.rest?.let { put("rest", it) }
+                        e.notes?.let { put("notes", it) }
+                        e.gif?.let { put("gif", it) }
+                    }
+                    .put("weighted", e.weighted)
+                    .put("optional", e.optional)
+                    .put("increment", e.increment)
+            }))
+        }))
 
     private fun parse(root: JSONObject): Plan {
         val workouts = buildMap {
@@ -64,6 +114,7 @@ object PlanLoader {
                     )
                 }
                 val id = w.getString("id")
+                require(exercises.isNotEmpty()) { "Workout \"$id\" has no exercises" }
                 put(id, Workout(id, w.optString("name", id), exercises))
             }
         }
