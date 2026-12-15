@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -43,6 +44,9 @@ import dev.clemiz.workout.R
 import dev.clemiz.workout.Screen
 import dev.clemiz.workout.WorkoutViewModel
 import dev.clemiz.workout.data.Plan
+import dev.clemiz.workout.data.PlannedDay
+import dev.clemiz.workout.data.findSkipped
+import dev.clemiz.workout.data.nextWorkout
 import dev.clemiz.workout.data.Workout
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -58,6 +62,16 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
     val active = vm.active
     var confirmStart by remember { mutableStateOf<Workout?>(null) }
     var pickWorkout by remember { mutableStateOf(false) }
+
+    val skipped = remember(vm.history, plan, vm.scheduleIndex, today) {
+        findSkipped(plan, vm.scheduleIndex, vm.history, today)
+    }
+    val tomorrows = plan.workoutFor(today.plusDays(1).dayOfWeek, vm.scheduleIndex)
+    // Only suggest a skipped workout if it isn't coming up today or tomorrow anyway.
+    val suggestion = skipped.firstOrNull { it.workout.id != tomorrows?.id && it.workout.id != todays?.id }
+    val next = nextWorkout(plan, vm.scheduleIndex, today)
+    val phrases = bannerPhrases(noSkips = skipped.isEmpty(), restDay = todays == null, next = next, today = today)
+    val phrase = remember(phrases) { phrases.random() }
 
     Scaffold(
         topBar = {
@@ -92,6 +106,11 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(20.dp))
+
+            if (active == null) {
+                Banner(suggestion, phrase, today) { confirmStart = it }
+                Spacer(Modifier.height(16.dp))
+            }
 
             if (active != null) {
                 val w = vm.activeWorkout
@@ -187,7 +206,12 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
         AlertDialog(
             onDismissRequest = { confirmStart = null },
             title = { Text("Start ${w.name}?") },
-            text = { Text("This starts the timer for ${w.name} instead of today's planned workout.") },
+            text = {
+                Text(
+                    if (todays == null) "This starts the timer for ${w.name}."
+                    else "This starts the timer for ${w.name} instead of today's planned workout."
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { confirmStart = null; vm.startWorkout(w) }) { Text("Start") }
             },
@@ -215,7 +239,16 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                                 .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(w.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Column(Modifier.weight(1f)) {
+                                Text(w.name, style = MaterialTheme.typography.titleMedium)
+                                skipped.firstOrNull { it.workout.id == w.id }?.let {
+                                    Text(
+                                        "Skipped ${dayLabel(it.day, today)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
                             Text(
                                 "${w.exercises.size} exercises",
                                 style = MaterialTheme.typography.bodySmall,
@@ -228,6 +261,58 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             confirmButton = {},
             dismissButton = { TextButton(onClick = { pickWorkout = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** "yesterday", "tomorrow", or the weekday ("Friday"). */
+private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
+    today.minusDays(1) -> "yesterday"
+    today.plusDays(1) -> "tomorrow"
+    else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+}
+
+/** The banner's lines when there's nothing to suggest; one is picked at random each time Home opens. */
+private fun bannerPhrases(noSkips: Boolean, restDay: Boolean, next: PlannedDay?, today: LocalDate): List<String> = buildList {
+    add("Looking good! Have a nice day")
+    add("Your future self says thanks.")
+    add("Drink some water. Yes, right now.")
+    if (noSkips) {
+        add("No workouts skipped recently, well done!")
+        add("Zero skips. The dumbbells are starting to fear you.")
+    }
+    if (restDay) {
+        add("Have a nice rest day")
+        add("Muscles grow on rest days. Technically you're working out right now.")
+        add("Today's only exercise: lifting the remote.")
+    } else {
+        add("The dumbbells won't lift themselves.")
+    }
+    next?.let {
+        val day = if (it.day == today.plusDays(1)) "tomorrow" else it.day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        add("See you on ${it.workout.name} ($day)")
+    }
+}
+
+/** Suggests a skipped workout, or shows a rotating phrase when there's none worth suggesting. */
+@Composable
+private fun Banner(suggestion: PlannedDay?, phrase: String, today: LocalDate, onStart: (Workout) -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            if (suggestion == null) {
+                Text(phrase, style = MaterialTheme.typography.bodyLarge)
+                return@Column
+            }
+            Text("Catch up?", style = MaterialTheme.typography.labelLarge)
+            Text(
+                "You skipped ${suggestion.workout.name} ${dayLabel(suggestion.day, today).let { if (it == "yesterday") it else "on $it" }}.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(onClick = { onStart(suggestion.workout) }) { Text("Do it today") }
+        }
     }
 }
 

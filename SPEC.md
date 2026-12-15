@@ -28,7 +28,8 @@ There is no backend, account, or network use except loading GIFs from `https://`
 | `WorkoutApp.kt` | Application class; registers Coil's GIF decoder. |
 | `MainActivity.kt` | Hosts `AppRoot` inside `WorkoutTheme`. |
 | `ui/AppRoot.kt` | Switches on `vm.screen`; shows a plan error screen if the JSON fails to load. |
-| `ui/HomeScreen.kt` | Today's workout card, Resume card, week overview, schedule switcher, start any workout. |
+| `ui/HomeScreen.kt` | Banner (skipped-workout suggestion or a rotating phrase), today's workout card with "Do a different workout" / "Work out anyway", Resume card, week overview, schedule switcher, start any workout. |
+| `data/Skipped.kt` | `findSkipped` (planned workouts from the last 7 days that weren't done) and `nextWorkout`. Tested in `app/src/test`. |
 | `ui/WorkoutScreen.kt` | The active workout: one exercise per page, timer, recommendation, weights, Reps reached. |
 | `ui/HistoryScreen.kt` | Last-30-days list and the session detail screen (also shown right after finishing). |
 | `ui/EditorScreen.kt` | Workout editor: workout list, one workout's exercises (reorder/delete/add), exercise form, GIF picker. |
@@ -69,6 +70,17 @@ No navigation library; `AppRoot` renders by `vm.screen`, and system back calls `
 Workout → Home (session keeps running, Home shows Resume), History → Home,
 Detail → History (or Home if `justFinished`), Editor → Home, EditWorkout → Editor,
 EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes the app.
+
+## Home banner and substituting
+
+- **Substitute**: "Do a different workout" on today's card ("Work out anyway" on a rest day) opens a picker of
+  the plan's other workouts; skipped ones are marked. Tapping one starts it.
+- **Skipped** (`findSkipped`): each planned day of the last 7 days (today not included, nothing before the first
+  logged session) needs a session of its workout. A session counts for the latest open planned day of that workout
+  on or before it (making up a skip, also today), else for the earliest later one (done early / swapped days).
+- **Banner** (hidden while a workout is in progress): suggests the most recent skipped workout ("Do it today")
+  unless it's also today's or tomorrow's workout. Otherwise it shows one phrase picked at random from
+  `bannerPhrases` each time Home opens (some only on rest days, with no skips, or naming the next workout).
 
 ## Workout flow
 
