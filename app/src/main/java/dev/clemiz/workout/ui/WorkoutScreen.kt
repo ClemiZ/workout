@@ -81,6 +81,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     val isFirst = index == 0
     val isLast = index == workout.exercises.lastIndex
     var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmStop by remember { mutableStateOf(false) }
+    var askAccidental by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     // Keep the screen awake while working out.
@@ -106,11 +108,17 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                         session,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
-                    IconButton(onClick = vm::togglePause, Modifier.padding(end = 4.dp)) {
+                    IconButton(onClick = vm::togglePause) {
                         Icon(
                             painterResource(if (session.isPaused) R.drawable.ic_play else R.drawable.ic_pause),
                             contentDescription = if (session.isPaused) "Resume timer" else "Pause timer",
                         )
+                    }
+                    IconButton(
+                        onClick = { if (vm.looksAccidental()) askAccidental = true else confirmStop = true },
+                        Modifier.padding(end = 4.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop workout")
                     }
                 },
             )
@@ -224,6 +232,40 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 }
             },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep going") } },
+        )
+    }
+
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("End workout now?") },
+            text = { Text("It's saved to your history. Exercises you didn't get to are saved without weights.") },
+            confirmButton = {
+                TextButton(onClick = { confirmStop = false; vm.stopWorkout() }) { Text("End & save") }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep going") } },
+        )
+    }
+
+    if (askAccidental) {
+        AlertDialog(
+            onDismissRequest = { askAccidental = false },
+            title = { Text("Started by accident?") },
+            text = {
+                Text(
+                    "Most of this workout isn't done yet. Delete it if you started it by mistake, " +
+                        "or keep it to save what you did (e.g. if you're just done for today)."
+                )
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { askAccidental = false; vm.discardWorkout() }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { askAccidental = false; vm.stopWorkout() }) { Text("Keep") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { askAccidental = false }) { Text("Back") } },
         )
     }
 }

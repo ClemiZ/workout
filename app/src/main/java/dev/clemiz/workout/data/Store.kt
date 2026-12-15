@@ -33,7 +33,14 @@ data class ActiveSession(
     val pausedMs: Long = 0,
     /** Wall-clock time the current pause began; null while the timer is running. */
     val pausedAt: Long? = null,
+    /** Furthest exercise page reached; every exercise before it counts as done when stopping early. */
+    val furthest: Int = index,
+    /** touched[exercise]: a weight was edited, or "Use for all sets" / "Reps reached" was tapped. */
+    val touched: List<Boolean> = List(weights.size) { false },
 ) {
+    /** Done = touched, or moved past with Next. Pre-filled weights alone don't count. */
+    fun isDone(exercise: Int): Boolean = exercise < furthest || touched.getOrElse(exercise) { false }
+
     val isPaused: Boolean get() = pausedAt != null
 
     /** Workout time at wall-clock [now], not counting pauses. */
@@ -67,6 +74,10 @@ class Store(context: Context) {
             // Missing in sessions saved before pausing existed.
             pausedMs = o.optLong("pausedMs", 0),
             pausedAt = if (o.has("pausedAt")) o.getLong("pausedAt") else null,
+            // Missing in sessions saved before the Stop button existed.
+            furthest = o.optInt("furthest", o.getInt("index")),
+            touched = o.optJSONArray("touched")?.let { arr -> (0 until arr.length()).map { arr.getBoolean(it) } }
+                ?: List(o.getJSONArray("weights").length()) { false },
         )
     }
 
@@ -82,6 +93,8 @@ class Store(context: Context) {
             .put("weights", JSONArray(session.weights.map { JSONArray(it) }))
             .put("repsReached", JSONArray(session.repsReached))
             .put("pausedMs", session.pausedMs)
+            .put("furthest", session.furthest)
+            .put("touched", JSONArray(session.touched))
         session.pausedAt?.let { o.put("pausedAt", it) }
         write(activeFile, o.toString())
     }

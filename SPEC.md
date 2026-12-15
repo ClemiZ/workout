@@ -94,6 +94,13 @@ EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes
      It is saved with the exercise when the workout is finished.
 4. **Finish** (`finishWorkout`): appends a `SessionLog` to history, clears the active session, opens Detail.
    **Discard** (✕ with a confirmation) clears the active session without saving.
+   **Stop** (■ next to pause) ends the workout early. An exercise counts as done (`ActiveSession.isDone`) if it
+   was touched (`touched[]`: weight edited, "Use for all sets" or "Reps reached" tapped) or moved past
+   (index < `furthest`, the furthest page reached); pre-filled weights alone don't count. If more than half of
+   the non-optional weighted exercises (all non-optional ones if none are weighted) aren't done
+   (`looksAccidental`), it asks "Started by accident?" with Delete (discard) / Keep (save) / Back; otherwise it
+   asks "End workout now?". Saving (`stopWorkout`) works like Finish, but exercises not done are logged
+   without weights so the pre-fill doesn't count as lifted.
 
 ## Persistence
 

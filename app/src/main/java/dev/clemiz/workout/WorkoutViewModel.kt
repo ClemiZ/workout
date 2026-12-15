@@ -137,15 +137,20 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     fun goTo(index: Int) {
         val a = active ?: return
         val count = activeWorkout?.exercises?.size ?: return
-        updateActive(a.copy(index = index.coerceIn(0, count - 1)))
+        val to = index.coerceIn(0, count - 1)
+        updateActive(a.copy(index = to, furthest = maxOf(a.furthest, to)))
     }
+
+    /** [a] with exercise [exercise] marked as touched (counts as done when stopping early). */
+    private fun touch(a: ActiveSession, exercise: Int): ActiveSession =
+        a.copy(touched = List(a.weights.size) { i -> i == exercise || a.touched.getOrElse(i) { false } })
 
     fun setWeight(exercise: Int, set: Int, value: String) {
         val a = active ?: return
         val weights = a.weights.mapIndexed { i, sets ->
             if (i != exercise) sets else sets.mapIndexed { j, w -> if (j == set) value else w }
         }
-        updateActive(a.copy(weights = weights))
+        updateActive(touch(a, exercise).copy(weights = weights))
     }
 
     /** Weights per exercise from just before "Use for all sets" was tapped, for Undo. Not persisted. */
@@ -155,7 +160,7 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setAllWeights(exercise: Int, value: String) {
         val a = active ?: return
         weightsBeforeUseAll[exercise] = a.weights.getOrElse(exercise) { emptyList() }
-        updateActive(a.copy(weights = a.weights.mapIndexed { i, sets -> if (i == exercise) sets.map { value } else sets }))
+        updateActive(touch(a, exercise).copy(weights = a.weights.mapIndexed { i, sets -> if (i == exercise) sets.map { value } else sets }))
     }
 
     /** True while the exercise still holds what "Use for all sets" put in, so Undo can put the old weights back. */
@@ -171,7 +176,7 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     fun toggleRepsReached(exercise: Int) {
         val a = active ?: return
         val flags = List(a.weights.size) { i -> a.repsReached.getOrElse(i) { false } }
-        updateActive(a.copy(repsReached = flags.mapIndexed { i, f -> if (i == exercise) !f else f }))
+        updateActive(touch(a, exercise).copy(repsReached = flags.mapIndexed { i, f -> if (i == exercise) !f else f }))
     }
 
     fun togglePause() {
@@ -184,7 +189,27 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun finishWorkout() {
+    /**
+     * True when more than half of the workout's non-optional weighted exercises aren't done yet (see
+     * [ActiveSession.isDone]), so Stop asks whether the workout was started by accident. Workouts with no such
+     * exercises use all non-optional exercises instead.
+     */
+    fun looksAccidental(): Boolean {
+        val a = active ?: return false
+        val exercises = activeWorkout?.exercises ?: return false
+        val required = exercises.indices.filter { !exercises[it].optional && exercises[it].weighted }
+            .ifEmpty { exercises.indices.filter { !exercises[it].optional } }
+        if (required.isEmpty()) return false
+        val notDone = required.count { !a.isDone(it) }
+        return notDone * 2 > required.size
+    }
+
+    fun finishWorkout() = saveWorkout(stoppedEarly = false)
+
+    /** Ends the workout early and saves it; exercises not done are saved without their pre-filled weights. */
+    fun stopWorkout() = saveWorkout(stoppedEarly = true)
+
+    private fun saveWorkout(stoppedEarly: Boolean) {
         val a = active ?: return
         val workout = activeWorkout ?: return
         val session = SessionLog(
@@ -193,7 +218,10 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
             workoutId = workout.id,
             workoutName = workout.name,
             exercises = workout.exercises.mapIndexed { i, ex ->
-                if (ex.weighted) {
+                if (stoppedEarly && !a.isDone(i)) {
+                    // Not done: no weights, so the pre-fill doesn't look like it was lifted.
+                    ExerciseLog(ex.name, ex.reps, emptyList())
+                } else if (ex.weighted) {
                     ExerciseLog(ex.name, ex.reps, a.weights.getOrElse(i) { emptyList() }, a.repsReached.getOrElse(i) { false })
                 } else {
                     ExerciseLog(ex.name, ex.reps, emptyList())

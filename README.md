@@ -50,6 +50,8 @@ If it fails:
   card (and the pre-filled fields) go up by that exercise's `increment`; otherwise it recommends last time's weight.
 - "Use for all sets" turns into "Undo" so you can put back the weights you had before.
 - Back from a workout returns home with a "Resume" card; the ✕ discards the workout.
+- The stop button (■, next to pause) ends a workout early and saves what you did. If most of it isn't done
+  yet (exercises you haven't edited or moved past), it asks whether you started it by accident: Delete or Keep.
 - Data is stored on the phone only (`history.json` in the app's private storage).
 
 ## Exercise GIFs
