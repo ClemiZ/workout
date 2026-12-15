@@ -274,16 +274,10 @@ private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
 /** The banner's lines when there's nothing to suggest; one is picked at random each time Home opens. */
 private fun bannerPhrases(noSkips: Boolean, restDay: Boolean, next: PlannedDay?, today: LocalDate): List<String> = buildList {
     add("Looking good! Have a nice day")
-    add("Your future self says thanks.")
-    add("Drink some water. Yes, right now.")
-    if (noSkips) {
-        add("No workouts skipped recently, well done!")
-        add("Zero skips. The dumbbells are starting to fear you.")
-    }
+    if (noSkips) add("No workouts skipped recently, well done!")
     if (restDay) {
         add("Have a nice rest day")
         add("Muscles grow on rest days. Technically you're working out right now.")
-        add("Today's only exercise: lifting the remote.")
     } else {
         add("The dumbbells won't lift themselves.")
     }
