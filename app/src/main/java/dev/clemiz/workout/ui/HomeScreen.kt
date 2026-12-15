@@ -57,6 +57,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
     val todays = plan.workoutFor(today.dayOfWeek, vm.scheduleIndex)
     val active = vm.active
     var confirmStart by remember { mutableStateOf<Workout?>(null) }
+    var pickWorkout by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -114,7 +115,13 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                 Spacer(Modifier.height(16.dp))
             }
 
-            TodayCard(vm, todays, startEnabled = active == null) { todays?.let(vm::startWorkout) }
+            TodayCard(
+                vm,
+                todays,
+                startEnabled = active == null,
+                onStart = { todays?.let(vm::startWorkout) },
+                onSubstitute = { pickWorkout = true },
+            )
 
             Spacer(Modifier.height(28.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -187,10 +194,51 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             dismissButton = { TextButton(onClick = { confirmStart = null }) { Text("Cancel") } },
         )
     }
+
+    if (pickWorkout) {
+        AlertDialog(
+            onDismissRequest = { pickWorkout = false },
+            title = { Text(if (todays == null) "Work out anyway" else "Do a different workout") },
+            text = {
+                Column {
+                    Text(
+                        if (todays == null) "Pick a workout to do on this rest day."
+                        else "Pick a workout to do instead of ${todays.name}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    plan.workouts.values.filter { it.id != todays?.id }.forEach { w ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { pickWorkout = false; vm.startWorkout(w) }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(w.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${w.exercises.size} exercises",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickWorkout = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
-private fun TodayCard(vm: WorkoutViewModel, workout: Workout?, startEnabled: Boolean, onStart: () -> Unit) {
+private fun TodayCard(
+    vm: WorkoutViewModel,
+    workout: Workout?,
+    startEnabled: Boolean,
+    onStart: () -> Unit,
+    onSubstitute: () -> Unit,
+) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -200,6 +248,8 @@ private fun TodayCard(vm: WorkoutViewModel, workout: Workout?, startEnabled: Boo
             if (workout == null) {
                 Text("Rest day", style = MaterialTheme.typography.headlineMedium)
                 Text("Nothing planned today. Recover well.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onSubstitute, enabled = startEnabled) { Text("Work out anyway") }
                 return@Column
             }
             Text(workout.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
@@ -225,6 +275,9 @@ private fun TodayCard(vm: WorkoutViewModel, workout: Workout?, startEnabled: Boo
                 Icon(painterResource(R.drawable.ic_play), contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Start workout", style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = onSubstitute, enabled = startEnabled, modifier = Modifier.fillMaxWidth()) {
+                Text("Do a different workout")
             }
         }
     }
