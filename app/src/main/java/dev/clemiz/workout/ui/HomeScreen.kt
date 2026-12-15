@@ -17,7 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -49,6 +49,8 @@ import dev.clemiz.workout.data.findSkipped
 import dev.clemiz.workout.data.nextWorkout
 import dev.clemiz.workout.data.Workout
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -67,10 +69,20 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
         findSkipped(plan, vm.scheduleIndex, vm.history, today)
     }
     val tomorrows = plan.workoutFor(today.plusDays(1).dayOfWeek, vm.scheduleIndex)
-    // Only suggest a skipped workout if it isn't coming up today or tomorrow anyway.
-    val suggestion = skipped.firstOrNull { it.workout.id != tomorrows?.id && it.workout.id != todays?.id }
+    val workedOutToday = vm.history.any {
+        Instant.ofEpochMilli(it.startedAt).atZone(ZoneId.systemDefault()).toLocalDate() == today
+    }
+    // Only suggest a skipped workout if there was no workout today yet and it isn't coming up today or tomorrow anyway.
+    val suggestion = if (workedOutToday) null
+    else skipped.firstOrNull { it.workout.id != tomorrows?.id && it.workout.id != todays?.id }
     val next = nextWorkout(plan, vm.scheduleIndex, today)
-    val phrases = bannerPhrases(noSkips = skipped.isEmpty(), restDay = todays == null, next = next, today = today)
+    val phrases = bannerPhrases(
+        noSkips = skipped.isEmpty(),
+        restDay = todays == null,
+        workedOutToday = workedOutToday,
+        next = next,
+        today = today,
+    )
     val phrase = remember(phrases) { phrases.random() }
 
     Scaffold(
@@ -272,13 +284,19 @@ private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
 }
 
 /** The banner's lines when there's nothing to suggest; one is picked at random each time Home opens. */
-private fun bannerPhrases(noSkips: Boolean, restDay: Boolean, next: PlannedDay?, today: LocalDate): List<String> = buildList {
+private fun bannerPhrases(
+    noSkips: Boolean,
+    restDay: Boolean,
+    workedOutToday: Boolean,
+    next: PlannedDay?,
+    today: LocalDate,
+): List<String> = buildList {
     add("Looking good! Have a nice day")
     if (noSkips) add("No workouts skipped recently, well done!")
     if (restDay) {
         add("Have a nice rest day")
         add("Muscles grow on rest days. Technically you're working out right now.")
-    } else {
+    } else if (!workedOutToday) {
         add("The dumbbells won't lift themselves.")
     }
     next?.let {
@@ -304,8 +322,16 @@ private fun Banner(suggestion: PlannedDay?, phrase: String, today: LocalDate, on
                 "You skipped ${suggestion.workout.name} ${dayLabel(suggestion.day, today).let { if (it == "yesterday") it else "on $it" }}.",
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(8.dp))
-            FilledTonalButton(onClick = { onStart(suggestion.workout) }) { Text("Do it today") }
+            Spacer(Modifier.height(12.dp))
+            // Filled (a tonal button disappears into this card) with a play icon, like "Start workout".
+            Button(
+                onClick = { onStart(suggestion.workout) },
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            ) {
+                Icon(painterResource(R.drawable.ic_play), contentDescription = null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Do it today")
+            }
         }
     }
 }

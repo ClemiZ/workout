@@ -53,8 +53,8 @@ If it fails:
 - The stop button (■, next to pause) ends a workout early and saves what you did. If most of it isn't done
   yet (exercises you haven't edited or moved past), it asks whether you started it by accident: Delete or Keep.
 - "Do a different workout" on today's card (or "Work out anyway" on a rest day) lets you swap in another workout.
-- The banner at the top suggests a workout you skipped in the last week, unless it's coming up today or
-  tomorrow anyway. Otherwise it shows a rotating message.
+- The banner at the top suggests a workout you skipped in the last week, unless you already worked out today
+  or it's coming up today or tomorrow anyway. Otherwise it shows a rotating message.
 - Data is stored on the phone only (`history.json` in the app's private storage).
 
 ## Exercise GIFs

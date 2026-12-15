@@ -78,8 +78,9 @@ EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes
 - **Skipped** (`findSkipped`): each planned day of the last 7 days (today not included, nothing before the first
   logged session) needs a session of its workout. A session counts for the latest open planned day of that workout
   on or before it (making up a skip, also today), else for the earliest later one (done early / swapped days).
-- **Banner** (hidden while a workout is in progress): suggests the most recent skipped workout ("Do it today")
-  unless it's also today's or tomorrow's workout. Otherwise it shows one phrase picked at random from
+- **Banner** (hidden while a workout is in progress): if no workout was logged today yet, suggests the most
+  recent skipped workout ("Do it today") unless it's also today's or tomorrow's workout.
+  Otherwise it shows one phrase picked at random from
   `bannerPhrases` each time Home opens (some only on rest days, with no skips, or naming the next workout).
 
 ## Workout flow
