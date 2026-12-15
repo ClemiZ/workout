@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import dev.clemiz.workout.R
 import dev.clemiz.workout.WorkoutViewModel
+import dev.clemiz.workout.data.ActiveSession
 import dev.clemiz.workout.data.Exercise
 import dev.clemiz.workout.data.formatKg
 import kotlinx.coroutines.delay
@@ -102,10 +103,15 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 title = { Text(workout.name) },
                 actions = {
                     ElapsedTimer(
-                        session.startedAt,
-                        Modifier.padding(end = 16.dp),
+                        session,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
+                    IconButton(onClick = vm::togglePause, Modifier.padding(end = 4.dp)) {
+                        Icon(
+                            painterResource(if (session.isPaused) R.drawable.ic_play else R.drawable.ic_pause),
+                            contentDescription = if (session.isPaused) "Resume timer" else "Pause timer",
+                        )
+                    }
                 },
             )
         },
@@ -365,15 +371,24 @@ private fun GifPlaceholder(modifier: Modifier, label: String) {
     }
 }
 
-/** Counts up from [startedAt] (wall clock), so it stays right after the app is closed and reopened. */
+/**
+ * Workout time so far, not counting pauses. Wall-clock based, so it stays right after the app is closed and
+ * reopened. While paused it stops and dims.
+ */
 @Composable
-fun ElapsedTimer(startedAt: Long, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyLarge) {
+fun ElapsedTimer(session: ActiveSession, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyLarge) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(startedAt) {
-        while (true) {
+    LaunchedEffect(session.startedAt, session.pausedMs, session.pausedAt) {
+        now = System.currentTimeMillis()
+        while (!session.isPaused) {
+            delay(1000 - session.elapsedAt(now).mod(1000L))
             now = System.currentTimeMillis()
-            delay(1000 - (now - startedAt).mod(1000L))
         }
     }
-    Text(formatClock(now - startedAt), modifier, style = style)
+    Text(
+        formatClock(session.elapsedAt(now)),
+        modifier,
+        style = style,
+        color = if (session.isPaused) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else Color.Unspecified,
+    )
 }

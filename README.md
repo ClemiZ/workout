@@ -43,7 +43,8 @@ If it fails:
 ## Behaviour notes
 
 - The timer runs from the moment you tap Start and keeps going if the app is closed or killed;
-  reopening the app jumps back into the workout.
+  reopening the app jumps back into the workout. The pause button next to the timer stops it (e.g. for a
+  break); paused time doesn't count towards the workout's duration.
 - Weight fields are pre-filled with what you entered last time for that exercise.
 - Tap "Reps reached" when you hit the top of the rep range on every set. Next time, the "Recommended weight"
   card (and the pre-filled fields) go up by that exercise's `increment`; otherwise it recommends last time's weight.
