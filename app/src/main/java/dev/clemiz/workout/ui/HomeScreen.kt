@@ -353,8 +353,17 @@ private fun TodayCard(
             if (workout == null) {
                 Text("Rest day", style = MaterialTheme.typography.headlineMedium)
                 Text("Nothing planned today. Recover well.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onSubstitute, enabled = startEnabled) { Text("Work out anyway") }
+                Spacer(Modifier.height(12.dp))
+                // Filled with a play icon (a text button shows only an indented label on this card).
+                Button(
+                    onClick = onSubstitute,
+                    enabled = startEnabled,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Work out anyway")
+                }
                 return@Column
             }
             Text(workout.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
