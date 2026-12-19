@@ -173,6 +173,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             LinearProgressIndicator(
                 progress = { (index + 1f) / workout.exercises.size },
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                // No end-of-track dot: it showed as a sliver of "completed" color at the far right.
+                drawStopIndicator = {},
             )
             Text(
                 "Exercise ${index + 1} of ${workout.exercises.size}",
