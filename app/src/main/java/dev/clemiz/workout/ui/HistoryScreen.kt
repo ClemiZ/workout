@@ -40,6 +40,7 @@ import dev.clemiz.workout.R
 import dev.clemiz.workout.Screen
 import dev.clemiz.workout.WorkoutViewModel
 import dev.clemiz.workout.data.repsLabel
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +115,10 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 fun SessionDetailScreen(vm: WorkoutViewModel, screen: Screen.Detail) {
     val session = vm.history.firstOrNull { it.startedAt == screen.startedAt } ?: return
+    // Previous session of the same workout, to compare durations.
+    val previous = vm.history
+        .filter { it.workoutId == session.workoutId && it.startedAt < session.startedAt }
+        .maxByOrNull { it.startedAt }
     var confirmDelete by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -155,7 +160,29 @@ fun SessionDetailScreen(vm: WorkoutViewModel, screen: Screen.Detail) {
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Duration", style = MaterialTheme.typography.labelLarge)
-                    Text(formatClock(session.durationMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(formatClock(session.durationMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+                        if (previous != null) {
+                            // Whole seconds, so the difference matches the two clocks as shown.
+                            val diffMs = (session.durationMs / 1000 - previous.durationMs / 1000) * 1000
+                            if (diffMs != 0L) {
+                                Text(
+                                    (if (diffMs > 0) "+" else "−") + formatClock(abs(diffMs)),
+                                    Modifier.padding(start = 10.dp, bottom = 6.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (diffMs > 0) FinishGreen else MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                    if (previous != null) {
+                        Text(
+                            "Last time: ${formatClock(previous.durationMs)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(20.dp))
