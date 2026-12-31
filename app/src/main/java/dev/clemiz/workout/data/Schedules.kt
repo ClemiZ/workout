@@ -50,3 +50,42 @@ fun decodePastSchedules(text: String, schedules: List<Schedule>): List<PastSched
     }
     PastSchedule(until, days)
 }
+
+/**
+ * The plan, the [index] of its schedule in use, and what was planned before that one. Everything that can change the
+ * planned days goes through here, so that days before the change keep what they had.
+ */
+data class ScheduleState(val plan: Plan, val index: Int, val past: List<PastSchedule>) {
+
+    private fun change(newPlan: Plan, newIndex: Int, today: LocalDate) = ScheduleState(
+        newPlan,
+        newIndex,
+        past.afterChange(plan.schedules[index].days, newPlan.schedules[newIndex].days, today),
+    )
+
+    fun select(newIndex: Int, today: LocalDate): ScheduleState = change(plan, newIndex, today)
+
+    /** Adds [schedule] at the end ([at] null) or replaces the one at [at]. The same one stays in use. */
+    fun save(at: Int?, schedule: Schedule, today: LocalDate): ScheduleState {
+        val schedules =
+            if (at == null) plan.schedules + schedule else plan.schedules.mapIndexed { i, s -> if (i == at) schedule else s }
+        return change(plan.copy(schedules = schedules), index, today)
+    }
+
+    /** Deletes the one at [at] unless it's the only one. If it was in use, the first one left is used instead. */
+    fun delete(at: Int, today: LocalDate): ScheduleState {
+        if (plan.schedules.size <= 1) return this
+        val newIndex = when {
+            at == index -> 0
+            at < index -> index - 1
+            else -> index
+        }
+        return change(plan.copy(schedules = plan.schedules.filterIndexed { i, _ -> i != at }), newIndex, today)
+    }
+
+    /** Goes back to the [bundled] plan, to its schedule with the same name as the one in use if there is one. */
+    fun reset(bundled: Plan, today: LocalDate): ScheduleState {
+        val sameName = bundled.schedules.indexOfFirst { it.name == plan.schedules[index].name }
+        return change(bundled, if (sameName >= 0) sameName else index.coerceAtMost(bundled.schedules.lastIndex), today)
+    }
+}
