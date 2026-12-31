@@ -55,6 +55,7 @@ import dev.clemiz.workout.data.PlannedDay
 import dev.clemiz.workout.data.Streak
 import dev.clemiz.workout.data.findSkipped
 import dev.clemiz.workout.data.findStreak
+import dev.clemiz.workout.data.milestone
 import dev.clemiz.workout.data.nextWorkout
 import dev.clemiz.workout.data.Workout
 import java.time.DayOfWeek
@@ -92,6 +93,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
         noSkips = skipped.isEmpty(),
         restDay = todays == null,
         workedOutToday = workedOutToday,
+        streak = streak.count,
         next = next,
         today = today,
     )
@@ -132,7 +134,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             Spacer(Modifier.height(20.dp))
 
             if (active == null) {
-                Banner(suggestion, phrase, today) { confirmStart = it }
+                Banner(streakHeadline(streak, today), suggestion, phrase, today) { confirmStart = it }
                 Spacer(Modifier.height(16.dp))
             }
 
@@ -303,11 +305,13 @@ private fun bannerPhrases(
     noSkips: Boolean,
     restDay: Boolean,
     workedOutToday: Boolean,
+    streak: Int,
     next: PlannedDay?,
     today: LocalDate,
 ): List<String> = buildList {
     add("Looking good! Have a nice day")
     if (noSkips) add("No workouts skipped recently, well done!")
+    if (streak > 0) add("You currently have a streak of $streak, keep it up")
     if (restDay) {
         add("Have a nice rest day")
         add("Muscles grow on rest days. Technically you're working out right now.")
@@ -320,18 +324,39 @@ private fun bannerPhrases(
     }
 }
 
-/** Suggests a skipped workout, or shows a rotating phrase when there's none worth suggesting. */
+/** What the banner has to say about the streak before anything else: none yet, frozen, or a milestone. */
+private fun streakHeadline(streak: Streak, today: LocalDate): String? {
+    if (streak.count == 0) return "Finish a workout to start a streak"
+    streak.saveOn?.let {
+        val day = when (it) {
+            today -> "today"
+            today.plusDays(1) -> "tomorrow"
+            else -> "on ${dayLabel(it, today)}"
+        }
+        return "Your streak is frozen, work out $day to save your streak!"
+    }
+    return streak.milestone(today)?.let { "Your streak has reached $it, amazing!" }
+}
+
+/** Shows the streak [headline] and/or suggests a skipped workout; a rotating phrase when there's neither. */
 @Composable
-private fun Banner(suggestion: PlannedDay?, phrase: String, today: LocalDate, onStart: (Workout) -> Unit) {
+private fun Banner(
+    headline: String?,
+    suggestion: PlannedDay?,
+    phrase: String,
+    today: LocalDate,
+    onStart: (Workout) -> Unit,
+) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            if (suggestion == null) {
-                Text(phrase, style = MaterialTheme.typography.bodyLarge)
-                return@Column
+            if (headline != null || suggestion == null) {
+                Text(headline ?: phrase, style = MaterialTheme.typography.bodyLarge)
             }
+            if (suggestion == null) return@Column
+            if (headline != null) Spacer(Modifier.height(12.dp))
             Text("Catch up?", style = MaterialTheme.typography.labelLarge)
             Text(
                 "You skipped ${suggestion.workout.name} ${dayLabel(suggestion.day, today).let { if (it == "yesterday") it else "on $it" }}.",
