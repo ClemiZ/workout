@@ -2,17 +2,16 @@ package dev.clemiz.workout.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -41,10 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -80,6 +76,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
     val active = vm.active
     var confirmStart by remember { mutableStateOf<Workout?>(null) }
     var pickWorkout by remember { mutableStateOf(false) }
+    var showStreakInfo by remember { mutableStateOf(false) }
 
     val skipped = remember(vm.history, plan, vm.scheduleIndex, today) {
         findSkipped(plan, vm.scheduleIndex, vm.history, today)
@@ -166,7 +163,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                 Spacer(Modifier.height(16.dp))
             }
 
-            StreakCircle(streak, Modifier.align(Alignment.CenterHorizontally))
+            StreakCard(streak, onClick = { showStreakInfo = true })
             Spacer(Modifier.height(16.dp))
 
             TodayCard(
@@ -253,6 +250,8 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             dismissButton = { TextButton(onClick = { confirmStart = null }) { Text("Cancel") } },
         )
     }
+
+    if (showStreakInfo) StreakInfo(onDismiss = { showStreakInfo = false })
 
     if (pickWorkout) {
         AlertDialog(
@@ -382,27 +381,79 @@ private fun Banner(
     }
 }
 
-/** The streak's number in a circle: blue when it needs nothing more today, gray when it does (or there is none). */
+/** The streak's number and a flame: blue when it needs nothing more today, gray when it does (or there is none). */
 @Composable
-private fun StreakCircle(streak: Streak, modifier: Modifier = Modifier) {
+private fun StreakCard(streak: Streak, onClick: () -> Unit) {
     val state = when {
         streak.count == 0 -> "not started"
         streak.isFrozen -> "frozen"
         streak.renewed -> "renewed"
         else -> "not renewed yet"
     }
-    Text(
-        "${streak.count}",
-        modifier
-            .clearAndSetSemantics { contentDescription = "Streak: ${streak.count}, $state" }
-            // Grows into a pill if a long number or a large font doesn't fit.
-            .defaultMinSize(minWidth = 64.dp, minHeight = 64.dp)
-            .background(if (streak.renewed) StreakBlue else StreakGray, CircleShape)
-            .padding(horizontal = 6.dp)
-            .wrapContentSize(),
-        color = Color.White,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold,
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        // The whole card opens the explanation; the title alone would be a small target.
+        Row(
+            Modifier
+                .clickable(onClickLabel = "Explain streaks", onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Your streak", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "${streak.count}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            val color = if (streak.renewed) StreakBlue else StreakGray
+            Box(
+                Modifier.size(48.dp).background(color.copy(alpha = 0.2f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_flame), contentDescription = state, Modifier.size(28.dp), tint = color)
+            }
+        }
+    }
+}
+
+/** The rules of [dev.clemiz.workout.data.findStreak] in plain words. */
+@Composable
+private fun StreakInfo(onDismiss: () -> Unit) {
+    @Composable
+    fun Section(title: String, text: String) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your streak") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Section(
+                    "What is a streak?",
+                    "It counts the days you work out while keeping up with your plan. Your first saved workout starts " +
+                        "it, and every day with a workout adds 1, extra workouts on rest days too. The flame is blue " +
+                        "when you're done for today, and gray when a workout is still open or the streak is frozen.",
+                )
+                Spacer(Modifier.height(16.dp))
+                Section(
+                    "When does it freeze?",
+                    "When you miss a planned workout. To save your streak, work out the day after, or on your next " +
+                        "planned day.",
+                )
+                Spacer(Modifier.height(16.dp))
+                Section(
+                    "When does it expire?",
+                    "When it's frozen and you miss your next planned workout too. It goes back to 0, and your next " +
+                        "workout starts a new one.",
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Got it") } },
     )
 }
 

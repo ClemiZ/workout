@@ -9,11 +9,11 @@ data class PastSchedule(val until: LocalDate, val index: Int)
 
 /** The state of the streak on one day; see [findStreak] for the rules. */
 data class Streak(
-    /** Workouts in the streak; 0 = no streak. */
+    /** Days with a workout in the streak; 0 = no streak. */
     val count: Int = 0,
     /** Day of the workout that started it. */
     val startDay: LocalDate? = null,
-    /** Day of the last workout before today that counted. */
+    /** Day of the last workout before today, leaving out workouts that left the streak frozen. */
     val lastDay: LocalDate? = null,
     /** Nothing left to do today: the planned workout is done, or it's a rest day and the streak isn't frozen. */
     val renewed: Boolean = false,
@@ -26,10 +26,10 @@ data class Streak(
 /**
  * The streak on [today], worked out from the saved sessions, so discarded and deleted workouts never count.
  *
- * - Any workout starts a streak at 1. After that it goes up by 1 for each planned day with a workout. Which workout
- *   doesn't matter ("Do a different workout" counts too); extra workouts on rest days don't add anything.
+ * - Every day with a workout adds 1, planned or not; the first one starts the streak. Which workout doesn't matter.
  * - A planned day without a workout freezes the streak once the day is over. A workout the day after, or on the next
- *   planned day, saves it and counts. If neither happens, the streak is back to 0.
+ *   planned day, saves it. If neither happens, the streak is back to 0. An extra workout in between adds 1 but
+ *   doesn't save it.
  *
  * [pastSchedules] (oldest first) are the schedules used before the current one, so switching schedules doesn't
  * change which days were planned in the past.
@@ -54,14 +54,12 @@ fun findStreak(
     var missed: LocalDate? = null
     var day = workoutDays.minOrNull() ?: return Streak()
     while (!day.isAfter(today)) {
-        val done = day in workoutDays
         val planned = isPlanned(day)
-        val counts = done && (count == 0 || planned || missed == day.minusDays(1))
-        if (counts) {
+        if (day in workoutDays) {
             if (count == 0) startDay = day
             count++
-            missed = null
-            if (day != today) lastDay = day
+            if (planned || missed == day.minusDays(1)) missed = null
+            if (missed == null && day != today) lastDay = day
         } else if (count > 0 && planned && day != today) { // today isn't over yet
             if (missed == null) {
                 missed = day

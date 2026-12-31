@@ -28,7 +28,7 @@ There is no backend, account, or network use except loading GIFs from `https://`
 | `WorkoutApp.kt` | Application class; registers Coil's GIF decoder. |
 | `MainActivity.kt` | Hosts `AppRoot` inside `WorkoutTheme`. |
 | `ui/AppRoot.kt` | Switches on `vm.screen`; shows a plan error screen if the JSON fails to load. |
-| `ui/HomeScreen.kt` | Banner (streak news, skipped-workout suggestion or a rotating phrase), streak circle, today's workout card with "Do a different workout" / "Work out anyway", Resume card, week overview, schedule switcher, start any workout. |
+| `ui/HomeScreen.kt` | Banner (streak news, skipped-workout suggestion or a rotating phrase), streak card with an explanation popup, today's workout card with "Do a different workout" / "Work out anyway", Resume card, week overview, schedule switcher, start any workout. |
 | `data/Skipped.kt` | `findSkipped` (planned workouts from the last 7 days that weren't done) and `nextWorkout`. Tested in `app/src/test`. |
 | `data/Streak.kt` | `findStreak` (count, renewed, frozen) and `milestone`. Tested in `app/src/test`. |
 | `ui/WorkoutScreen.kt` | The active workout: one exercise per page, timer, recommendation, weights, Reps reached. |
@@ -90,13 +90,14 @@ EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes
 Worked out from `history.json` each time (`findStreak`); no counter is stored. So only saved workouts count (Finish, or
 Stop → keep), and deleting one from the history takes it out of the streak again.
 
-- Any workout starts a streak at 1. After that, each planned day with a workout adds 1, at most once a day. Which
-  workout doesn't matter ("Do a different workout" counts). Extra workouts on rest days don't add anything, and doing a
-  workout early on a rest day doesn't cover its planned day.
+- Every day with a workout adds 1 (at most once a day), planned or extra; the first one starts the streak. Which workout
+  doesn't matter ("Do a different workout" counts). Doing a workout early on a rest day doesn't cover its planned day.
 - A planned day without a workout **freezes** the streak from the next day on. A workout on the day after the miss, or
-  on the next planned day, saves it and adds 1; otherwise it is back to 0 the day after that planned day.
-- **Circle** under the banner: the count, blue if the streak needs nothing more today (workout done, or a rest day),
-  gray if today's workout is still open, the streak is frozen, or there is none.
+  on the next planned day, saves it; otherwise it is back to 0 the day after that planned day. An extra workout in
+  between adds 1 but doesn't save it.
+- **Card** under the banner ("Your streak"): the count, and a flame (`ic_flame`) that is blue if the streak needs nothing more
+  today (workout done, or a rest day), gray if today's workout is still open, the streak is frozen, or there is none.
+  Tapping the card explains the rules (`StreakInfo`); keep that text in step with `findStreak`.
 - **Banner lines**: "Finish a workout to start a streak" at 0, "Your streak is frozen, work out today/tomorrow/on … to
   save your streak!" and milestones always show; "You currently have a streak of N" is one of the rotating phrases.
 - **Milestones** go by how long the streak has lasted, not by its count: 7 days, 1-11 months, then every year. One shows

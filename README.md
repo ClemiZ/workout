@@ -55,9 +55,10 @@ If it fails:
 - "Do a different workout" on today's card (or "Work out anyway" on a rest day) lets you swap in another workout.
 - The banner at the top suggests a workout you skipped in the last week, unless you already worked out today
   or it's coming up today or tomorrow anyway. Otherwise it shows a rotating message.
-- The circle under it is your streak: it goes up with every planned workout you finish. Blue means you're done for
-  today, gray that a workout is still open. Miss one and the streak freezes; work out the next day or on the next
-  planned day to save it, otherwise it goes back to 0. Only saved workouts count.
+- The card under it is your streak: it goes up by 1 every day you work out, also on rest days. A blue flame means
+  you're done for today, a gray one that a workout is still open. Miss a planned one and the streak freezes; work out
+  the next day or on the next planned day to save it, otherwise it goes back to 0. Only saved workouts count. Tap the
+  card for the rules.
 - Data is stored on the phone only (`history.json` in the app's private storage).
 
 ## Exercise GIFs
