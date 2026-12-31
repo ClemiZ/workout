@@ -41,8 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -383,7 +381,7 @@ private fun Banner(
     }
 }
 
-/** The streak's number, with a circle: blue when it needs nothing more today, gray when it does (or there is none). */
+/** The streak's number and a flame: blue when it needs nothing more today, gray when it does (or there is none). */
 @Composable
 private fun StreakCard(streak: Streak, onClick: () -> Unit) {
     val state = when {
@@ -397,25 +395,26 @@ private fun StreakCard(streak: Streak, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         // The whole card opens the explanation; the title alone would be a small target.
-        Column(
+        Row(
             Modifier
                 .clickable(onClickLabel = "Explain streaks", onClick = onClick)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Your streak", style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(28.dp)
-                        .background(if (streak.renewed) StreakBlue else StreakGray, CircleShape)
-                        .semantics { contentDescription = state },
-                )
-                Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("Your streak", style = MaterialTheme.typography.labelLarge)
                 Text(
                     "${streak.count}",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+            val color = if (streak.renewed) StreakBlue else StreakGray
+            Box(
+                Modifier.size(48.dp).background(color.copy(alpha = 0.2f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_flame), contentDescription = state, Modifier.size(28.dp), tint = color)
             }
         }
     }
@@ -437,7 +436,7 @@ private fun StreakInfo(onDismiss: () -> Unit) {
                 Section(
                     "What is a streak?",
                     "It counts the planned workouts you keep up with. Your first saved workout starts it, and every " +
-                        "planned workout you finish adds 1. The circle is blue when you're done for today, and gray " +
+                        "planned workout you finish adds 1. The flame is blue when you're done for today, and gray " +
                         "when a workout is still open or the streak is frozen.",
                 )
                 Spacer(Modifier.height(16.dp))
