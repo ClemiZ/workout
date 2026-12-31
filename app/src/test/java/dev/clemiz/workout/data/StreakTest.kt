@@ -108,14 +108,14 @@ class StreakTest {
         // Friday the 4th was missed and saved on Sunday. On the 4-day schedule, Wednesday the 2nd would have been
         // missed as well and the streak lost; it was only picked on the 14th.
         val days = intArrayOf(1, 6, 8, 11, 13)
-        val past = listOf(PastSchedule(until = dec(14), index = 0))
+        val past = listOf(PastSchedule(until = dec(14), plan.schedules[0].days))
         check(streak(dec(14), *days, schedule = 1), 4, renewed = true)
         check(streak(dec(14), *days, schedule = 1, past = past), 5, renewed = true)
         // From then on Wednesday is planned.
         check(streak(dec(16), *days, 15, schedule = 1, past = past), 6, renewed = false)
         // 4 days until the 7th (the 2nd and 4th are missed: starts over on the 6th), 3 days until the 14th (only the
         // 8th is missed, not the 9th), then 4 days.
-        val twice = listOf(PastSchedule(dec(7), 1), PastSchedule(dec(14), 0))
+        val twice = listOf(PastSchedule(dec(7), plan.schedules[1].days), PastSchedule(dec(14), plan.schedules[0].days))
         check(streak(dec(14), 1, 6, 11, 13, schedule = 1, past = twice), 3, renewed = true)
     }
 

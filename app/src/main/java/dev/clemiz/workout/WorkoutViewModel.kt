@@ -18,6 +18,9 @@ import dev.clemiz.workout.data.SessionLog
 import dev.clemiz.workout.data.Store
 import dev.clemiz.workout.data.Workout
 import dev.clemiz.workout.data.addKg
+import dev.clemiz.workout.data.afterChange
+import dev.clemiz.workout.data.decodePastSchedules
+import dev.clemiz.workout.data.encode
 import dev.clemiz.workout.data.recommend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,30 +76,33 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     var active by mutableStateOf<ActiveSession?>(null); private set
 
     /** Which weekly schedule from the plan is in use (e.g. 3 or 4 days a week). */
-    var scheduleIndex by mutableStateOf(
-        prefs.getInt("schedule", 0).coerceIn(0, ((plan?.schedules?.size ?: 1) - 1).coerceAtLeast(0))
-    ); private set
+    var scheduleIndex by mutableStateOf(0); private set
 
-    /** Schedules used before the current one, oldest first, so the streak judges past days by the schedule they had. */
-    var pastSchedules by mutableStateOf(
-        prefs.getString("pastSchedules", null).orEmpty().split(",").filter { it.isNotBlank() }.map {
-            val (until, index) = it.split(":")
-            PastSchedule(LocalDate.parse(until), index.toInt())
-        }
-    ); private set
+    /** What was planned before the current schedule, oldest first, so past days are judged by the schedule they had. */
+    var pastSchedules by mutableStateOf<List<PastSchedule>>(emptyList()); private set
+
+    private fun loadSchedules() {
+        val schedules = plan?.schedules ?: return // unreadable plan: resetPlan calls this again
+        scheduleIndex = prefs.getInt("schedule", 0).coerceIn(schedules.indices)
+        pastSchedules = decodePastSchedules(prefs.getString("pastSchedules", null).orEmpty(), schedules)
+        // Older versions stored past schedules by index: save the days now, before the schedules can change.
+        saveScheduleState()
+    }
+
+    private fun saveScheduleState() = prefs.edit()
+        .putInt("schedule", scheduleIndex)
+        .putString("pastSchedules", pastSchedules.encode())
+        .apply()
+
+    init {
+        loadSchedules()
+    }
 
     fun selectSchedule(index: Int) {
-        if (index == scheduleIndex) return
-        val today = LocalDate.now()
-        // Switching again on the same day changes nothing for the days before.
-        if (pastSchedules.lastOrNull()?.until?.isBefore(today) != false) {
-            pastSchedules = pastSchedules + PastSchedule(until = today, index = scheduleIndex)
-        }
+        val schedules = plan?.schedules ?: return
+        pastSchedules = pastSchedules.afterChange(schedules[scheduleIndex].days, schedules[index].days, LocalDate.now())
         scheduleIndex = index
-        prefs.edit()
-            .putInt("schedule", index)
-            .putString("pastSchedules", pastSchedules.joinToString(",") { "${it.until}:${it.index}" })
-            .apply()
+        saveScheduleState()
     }
 
     val activeWorkout: Workout? get() = active?.let { plan?.workouts?.get(it.workoutId) }

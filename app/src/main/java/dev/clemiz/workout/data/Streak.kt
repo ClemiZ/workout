@@ -4,9 +4,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** [index] was the schedule in use on the days before [until] (back to the previous entry, if any). */
-data class PastSchedule(val until: LocalDate, val index: Int)
-
 /** The state of the streak on one day; see [findStreak] for the rules. */
 data class Streak(
     /** Days with a workout in the streak; 0 = no streak. */
@@ -31,8 +28,8 @@ data class Streak(
  *   planned day, saves it. If neither happens, the streak is back to 0. An extra workout in between adds 1 but
  *   doesn't save it.
  *
- * [pastSchedules] (oldest first) are the schedules used before the current one, so switching schedules doesn't
- * change which days were planned in the past.
+ * [pastSchedules] (oldest first) are the days planned before the current ones, so switching or editing schedules
+ * doesn't change which days were planned in the past.
  */
 fun findStreak(
     plan: Plan,
@@ -43,10 +40,8 @@ fun findStreak(
     zone: ZoneId = ZoneId.systemDefault(),
 ): Streak {
     val workoutDays = history.mapTo(HashSet()) { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
-    fun isPlanned(day: LocalDate): Boolean {
-        val index = pastSchedules.firstOrNull { day.isBefore(it.until) }?.index ?: schedule
-        return plan.workoutFor(day.dayOfWeek, index) != null
-    }
+    val currentDays = plan.schedules.getOrNull(schedule)?.days.orEmpty()
+    fun isPlanned(day: LocalDate): Boolean = pastSchedules.plannedOn(day, currentDays) != null
 
     var count = 0
     var startDay: LocalDate? = null

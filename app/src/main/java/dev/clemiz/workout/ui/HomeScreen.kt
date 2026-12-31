@@ -78,8 +78,8 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
     var pickWorkout by remember { mutableStateOf(false) }
     var showStreakInfo by remember { mutableStateOf(false) }
 
-    val skipped = remember(vm.history, plan, vm.scheduleIndex, today) {
-        findSkipped(plan, vm.scheduleIndex, vm.history, today)
+    val skipped = remember(vm.history, plan, vm.scheduleIndex, vm.pastSchedules, today) {
+        findSkipped(plan, vm.scheduleIndex, vm.pastSchedules, vm.history, today)
     }
     val streak = remember(vm.history, plan, vm.scheduleIndex, vm.pastSchedules, today) {
         findStreak(plan, vm.scheduleIndex, vm.pastSchedules, vm.history, today)

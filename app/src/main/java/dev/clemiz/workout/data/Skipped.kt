@@ -14,10 +14,13 @@ data class PlannedDay(val workout: Workout, val day: LocalDate)
  * it was done, so doing a skipped workout later (also today) makes up for it; failing that, to the earliest later
  * one, so swapping two days' workouts isn't a skip. Days before the first logged session
  * are ignored, so a fresh install doesn't start with a list of skips. Newest first.
+ *
+ * Each day is judged by the schedule it had ([pastSchedules]); workouts that are no longer in the plan are left out.
  */
 fun findSkipped(
     plan: Plan,
     schedule: Int,
+    pastSchedules: List<PastSchedule>,
     history: List<SessionLog>,
     today: LocalDate,
     lookbackDays: Int = 7,
@@ -26,11 +29,12 @@ fun findSkipped(
     if (history.isEmpty()) return emptyList()
     fun dateOf(s: SessionLog): LocalDate = Instant.ofEpochMilli(s.startedAt).atZone(zone).toLocalDate()
 
+    val currentDays = plan.schedules.getOrNull(schedule)?.days.orEmpty()
     val firstDay = history.minOf(::dateOf)
     val slots = (lookbackDays downTo 1)
         .map { today.minusDays(it.toLong()) }
         .filter { !it.isBefore(firstDay) }
-        .mapNotNull { day -> plan.workoutFor(day.dayOfWeek, schedule)?.let { PlannedDay(it, day) } }
+        .mapNotNull { day -> plan.workouts[pastSchedules.plannedOn(day, currentDays)]?.let { PlannedDay(it, day) } }
     if (slots.isEmpty()) return emptyList()
 
     val matched = BooleanArray(slots.size)
