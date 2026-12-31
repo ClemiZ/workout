@@ -17,6 +17,10 @@ private val GreenLight = Color(0xFF8FD8AE)
 /** Colour of the Finish button, kept fixed so it always stands out. */
 val FinishGreen = Color(0xFF2E9D5B)
 
+/** Colours of the streak circle, fixed for the same reason; both dark enough for white text. */
+val StreakBlue = Color(0xFF1976D2)
+val StreakGray = Color(0xFF757575)
+
 @Composable
 fun WorkoutTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
