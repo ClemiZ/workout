@@ -22,6 +22,7 @@ There is no backend, account, or network use except loading GIFs from `https://`
 | `app/src/main/assets/workout_plan.json` | The plan: schedules, workouts, exercises. Edited by hand. |
 | `app/src/main/assets/gifs/` | Bundled exercise GIFs (public domain, free-exercise-db). |
 | `data/Plan.kt` | `Exercise`, `Workout`, `Schedule`, `Plan` models and `PlanLoader` (JSON ↔ models with readable errors; loads the in-app edited copy if there is one, `save`, `reset`). |
+| `data/WorkoutEdits.kt` | Rules for workouts made in the app: `newWorkoutId`, `isWorkoutNameValid`, `canDeleteWorkout`, `usesOfWorkout`. Tested in `app/src/test`. |
 | `data/Store.kt` | `ExerciseLog`, `SessionLog`, `ActiveSession` and `Store` (JSON persistence via `AtomicFile`). |
 | `data/Progression.kt` | Weight recommendation logic: `recommend()`, `addKg()`, `formatKg()`. |
 | `WorkoutViewModel.kt` | All app state and actions; `Screen` sealed interface for navigation. |
@@ -33,7 +34,7 @@ There is no backend, account, or network use except loading GIFs from `https://`
 | `data/Streak.kt` | `findStreak` (count, renewed, frozen) and `milestone`. Tested in `app/src/test`. |
 | `ui/WorkoutScreen.kt` | The active workout: one exercise per page, timer, recommendation, weights, Reps reached. |
 | `ui/HistoryScreen.kt` | Last-30-days list and the session detail screen (also shown right after finishing). |
-| `ui/EditorScreen.kt` | Workout editor: workout list, one workout's exercises (reorder/delete/add), exercise form, GIF picker. |
+| `ui/EditorScreen.kt` | Workout editor: workout list (add), one workout's exercises (reorder/delete/add; rename or delete the workout), exercise form, GIF picker. |
 | `ui/Format.kt` | Clock, duration, date and weight formatting. |
 | `ui/Theme.kt` | Material theme (dynamic colour on Android 12+), `FinishGreen`, `StreakBlue`, `StreakGray`. |
 
@@ -55,7 +56,8 @@ There is no backend, account, or network use except loading GIFs from `https://`
 ### In-app editing
 
 The pencil on Home opens the workout editor (`Editor` → `EditWorkout(id)` → `EditExercise(id, index | null)`).
-Exercises can be added, edited, moved up/down and deleted (the last one can't be). The first edit copies the
+Exercises can be added, edited, moved up/down and deleted (the last one can't be). Whole workouts can be added
+(**Add workout** in the list), renamed and deleted (top bar of the workout). The first edit copies the
 whole plan to `filesDir/workout_plan.json`, which `PlanLoader` then uses instead of the asset; schedules are not
 editable in the app. **Reset to bundled plan** deletes the copy. While the copy exists, hand edits to the asset
 have no effect: the editor shows a note when the asset's hash differs from the one saved at the first edit
@@ -63,13 +65,23 @@ have no effect: the editor shows a note when the asset's hash differs from the o
 Editing is blocked while a workout is in progress, because `ActiveSession` stores weights by exercise position.
 Renaming an exercise warns that history is matched by name.
 
+- **New workout**: after its name is entered it is only a draft in memory (`newWorkout` in the ViewModel), because
+  `PlanLoader` rejects a plan with an empty workout. Saving its first exercise puts it in the plan and on disk; going
+  back before that, or the app being killed, drops it. After that it's a workout like any other.
+- **Ids** of new workouts are `custom_<time created>` and never one that the plan or `history.json` already has, since
+  the id links history to the workout: a new "Legs" doesn't take over the history of a deleted one.
+- **Names** can't be blank or the same as another workout's (ignoring case and spaces around it), at most 30 characters.
+  Renaming keeps the id, so the workout keeps its history; past sessions show the name they were saved with.
+- **Deleting** is refused while any schedule uses the workout (the dialog lists where), because `PlanLoader` rejects a
+  schedule that points to a missing workout, and for the last workout. Its sessions stay in the history.
+
 ## Navigation
 
 `Screen` in `WorkoutViewModel.kt`: `Home`, `Workout`, `History`, `Detail(startedAt, justFinished)`, `Editor`,
 `EditWorkout(workoutId)`, `EditExercise(workoutId, index)`.
 No navigation library; `AppRoot` renders by `vm.screen`, and system back calls `vm.back()`:
 Workout → Home (session keeps running, Home shows Resume), History → Home,
-Detail → History (or Home if `justFinished`), Editor → Home, EditWorkout → Editor,
+Detail → History (or Home if `justFinished`), Editor → Home, EditWorkout → Editor (drops a new workout without exercises),
 EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes the app.
 
 ## Home banner and substituting
