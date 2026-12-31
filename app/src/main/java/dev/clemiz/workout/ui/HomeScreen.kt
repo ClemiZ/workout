@@ -78,6 +78,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
     val active = vm.active
     var confirmStart by remember { mutableStateOf<Workout?>(null) }
     var pickWorkout by remember { mutableStateOf(false) }
+    var showStreakInfo by remember { mutableStateOf(false) }
 
     val skipped = remember(vm.history, plan, vm.scheduleIndex, today) {
         findSkipped(plan, vm.scheduleIndex, vm.history, today)
@@ -164,7 +165,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                 Spacer(Modifier.height(16.dp))
             }
 
-            StreakCard(streak)
+            StreakCard(streak, onClick = { showStreakInfo = true })
             Spacer(Modifier.height(16.dp))
 
             TodayCard(
@@ -251,6 +252,8 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             dismissButton = { TextButton(onClick = { confirmStart = null }) { Text("Cancel") } },
         )
     }
+
+    if (showStreakInfo) StreakInfo(onDismiss = { showStreakInfo = false })
 
     if (pickWorkout) {
         AlertDialog(
@@ -382,7 +385,7 @@ private fun Banner(
 
 /** The streak's number, with a circle: blue when it needs nothing more today, gray when it does (or there is none). */
 @Composable
-private fun StreakCard(streak: Streak) {
+private fun StreakCard(streak: Streak, onClick: () -> Unit) {
     val state = when {
         streak.count == 0 -> "not started"
         streak.isFrozen -> "frozen"
@@ -393,7 +396,12 @@ private fun StreakCard(streak: Streak) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+        // The whole card opens the explanation; the title alone would be a small target.
+        Column(
+            Modifier
+                .clickable(onClickLabel = "Explain streaks", onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
             Text("Your streak", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -411,6 +419,43 @@ private fun StreakCard(streak: Streak) {
             }
         }
     }
+}
+
+/** The rules of [dev.clemiz.workout.data.findStreak] in plain words. */
+@Composable
+private fun StreakInfo(onDismiss: () -> Unit) {
+    @Composable
+    fun Section(title: String, text: String) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your streak") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Section(
+                    "What is a streak?",
+                    "It counts the planned workouts you keep up with. Your first saved workout starts it, and every " +
+                        "planned workout you finish adds 1. The circle is blue when you're done for today, and gray " +
+                        "when a workout is still open or the streak is frozen.",
+                )
+                Spacer(Modifier.height(16.dp))
+                Section(
+                    "When does it freeze?",
+                    "When you miss a planned workout. To save your streak, work out the day after, or on your next " +
+                        "planned day.",
+                )
+                Spacer(Modifier.height(16.dp))
+                Section(
+                    "When does it expire?",
+                    "When it's frozen and you miss your next planned workout too. It goes back to 0, and your next " +
+                        "workout starts a new one.",
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Got it") } },
+    )
 }
 
 @Composable
