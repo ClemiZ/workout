@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,25 +47,55 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import dev.clemiz.workout.R
 import dev.clemiz.workout.Screen
 import dev.clemiz.workout.WorkoutViewModel
 import dev.clemiz.workout.data.Exercise
 import dev.clemiz.workout.data.Plan
+import dev.clemiz.workout.data.Workout
+import dev.clemiz.workout.data.canDeleteWorkout
 import dev.clemiz.workout.data.formatKg
+import dev.clemiz.workout.data.isWorkoutNameTaken
+import dev.clemiz.workout.data.isWorkoutNameValid
+import dev.clemiz.workout.data.usesOfWorkout
+import java.time.format.TextStyle
+import java.util.Locale
 
 private const val DEFAULT_INCREMENT = 2.5
 
-/** List of workouts to edit, plus "Reset to bundled plan" once something was changed. */
+/** Longer names don't fit the top bar next to the timer. */
+private const val MAX_WORKOUT_NAME = 30
+
+/** List of workouts to edit or add to, plus "Reset to bundled plan" once something was changed. */
 @Composable
 fun EditorScreen(vm: WorkoutViewModel, plan: Plan) {
     var confirmReset by remember { mutableStateOf(false) }
-    EditorScaffold("Edit workouts", onBack = { vm.back() }) { padding ->
+    var addWorkout by remember { mutableStateOf(false) }
+    EditorScaffold(
+        "Edit workouts",
+        onBack = { vm.back() },
+        floatingActionButton = {
+            if (vm.active == null) {
+                ExtendedFloatingActionButton(
+                    onClick = { addWorkout = true },
+                    // The button hides its text from screen readers, so the icon has to name it.
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add workout") },
+                    text = { Text("Add workout") },
+                )
+            }
+        },
+    ) { padding ->
         if (vm.active != null) {
             WorkoutInProgressNotice(padding)
             return@EditorScaffold
@@ -94,7 +126,7 @@ fun EditorScreen(vm: WorkoutViewModel, plan: Plan) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(w.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${w.exercises.size} exercises",
+                            exerciseCount(w.exercises.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -111,14 +143,27 @@ fun EditorScreen(vm: WorkoutViewModel, plan: Plan) {
             if (vm.planEdited) {
                 OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth()) { Text("Reset to bundled plan") }
             }
+            Spacer(Modifier.height(80.dp)) // so the last item isn't hidden behind the Add button
+        }
+    }
+
+    if (addWorkout) {
+        WorkoutNameDialog(plan, workout = null, onDismiss = { addWorkout = false }) { name ->
+            addWorkout = false
+            vm.createWorkout(name)
         }
     }
 
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset all workouts?") },
-            text = { Text("Every change made here is lost and workout_plan.json is used again. Your history is kept.") },
+            title = { Text("Reset workouts and schedules?") },
+            text = {
+                Text(
+                    "Every change made in the app is lost, including workouts and schedules you added. " +
+                        "workout_plan.json is used again. Your history is kept.",
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { confirmReset = false; vm.resetPlan() }) {
                     Text("Reset", color = MaterialTheme.colorScheme.error)
@@ -129,21 +174,40 @@ fun EditorScreen(vm: WorkoutViewModel, plan: Plan) {
     }
 }
 
-/** One workout's exercises: reorder with the arrows, tap to edit, add at the end. */
+/**
+ * One workout's exercises: reorder with the arrows, tap to edit, add at the end. Rename or delete it in the top bar.
+ * A new workout opens here without exercises; it is saved with the first one.
+ */
 @Composable
 fun EditWorkoutScreen(vm: WorkoutViewModel, plan: Plan, workoutId: String) {
-    val workout = plan.workouts[workoutId] ?: return
+    val workout = plan.workouts[workoutId] ?: vm.draftWorkout(workoutId) ?: return
+    val isDraft = workout.exercises.isEmpty()
     var confirmDelete by remember { mutableStateOf<Int?>(null) }
+    var rename by remember { mutableStateOf(false) }
+    var deleteWorkout by remember { mutableStateOf(false) }
     val locked = vm.active != null
 
     EditorScaffold(
         workout.name,
         onBack = { vm.back() },
+        actions = {
+            if (!locked) {
+                IconButton(onClick = { rename = true }) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename workout")
+                }
+                if (!isDraft) {
+                    IconButton(onClick = { deleteWorkout = true }) {
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete workout")
+                    }
+                }
+            }
+        },
         floatingActionButton = {
             if (!locked) {
                 ExtendedFloatingActionButton(
                     onClick = { vm.navigate(Screen.EditExercise(workoutId, null)) },
-                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                    // The button hides its text from screen readers, so the icon has to name it.
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add exercise") },
                     text = { Text("Add exercise") },
                 )
             }
@@ -151,6 +215,17 @@ fun EditWorkoutScreen(vm: WorkoutViewModel, plan: Plan, workoutId: String) {
     ) { padding ->
         if (locked) {
             WorkoutInProgressNotice(padding)
+            return@EditorScaffold
+        }
+        if (isDraft) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
+                Text("No exercises yet", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Add the first exercise to save this workout. If you go back before that, it isn't kept.",
+                    Modifier.padding(top = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             return@EditorScaffold
         }
         LazyColumn(
@@ -202,6 +277,20 @@ fun EditWorkoutScreen(vm: WorkoutViewModel, plan: Plan, workoutId: String) {
         }
     }
 
+    if (rename) {
+        WorkoutNameDialog(plan, workout, onDismiss = { rename = false }) { name ->
+            rename = false
+            vm.renameWorkout(workoutId, name)
+        }
+    }
+
+    if (deleteWorkout) {
+        DeleteWorkoutDialog(plan, workout, onDismiss = { deleteWorkout = false }) {
+            deleteWorkout = false
+            vm.deleteWorkout(workoutId)
+        }
+    }
+
     confirmDelete?.let { i ->
         val ex = workout.exercises.getOrNull(i)
         if (ex == null) {
@@ -222,10 +311,87 @@ fun EditWorkoutScreen(vm: WorkoutViewModel, plan: Plan, workoutId: String) {
     }
 }
 
+/** Asks for the name of a new workout ([workout] null) or a new name for an existing one. */
+@Composable
+private fun WorkoutNameDialog(plan: Plan, workout: Workout?, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val current = workout?.name.orEmpty()
+    var name by remember { mutableStateOf(TextFieldValue(current, TextRange(current.length))) }
+    val taken = isWorkoutNameTaken(plan, name.text, exceptId = workout?.id)
+    val valid = isWorkoutNameValid(plan, name.text, exceptId = workout?.id)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (workout == null) "New workout" else "Rename workout") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { v -> if (v.text.length <= maxOf(MAX_WORKOUT_NAME, current.length)) name = v },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = { Text("Name") },
+                singleLine = true,
+                isError = taken,
+                supportingText = when {
+                    taken -> ({ Text("You already have a workout with this name") })
+                    workout != null && workout.exercises.isNotEmpty() ->
+                        ({ Text("Workouts already in your history keep the old name.") })
+                    else -> null
+                },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(name.text) }),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.text) }, enabled = valid) { Text(if (workout == null) "Next" else "Rename") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Confirms deleting [workout], or explains why it has to stay (see [canDeleteWorkout]). */
+@Composable
+private fun DeleteWorkoutDialog(plan: Plan, workout: Workout, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    if (canDeleteWorkout(plan, workout.id)) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Delete ${workout.name}?") },
+            text = { Text("The workout and its exercises are removed. Its history is kept.") },
+            confirmButton = {
+                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${workout.name} can't be deleted") },
+        text = {
+            if (plan.workouts.size <= 1) {
+                Text("It is your only workout, and there has to be at least one.")
+                return@AlertDialog
+            }
+            Column {
+                Text("It is still in your weekly schedules:")
+                usesOfWorkout(plan, workout.id).forEach { use ->
+                    val days = use.days.joinToString { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }
+                    Text("${use.schedule}: $days", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurface)
+                }
+                Text("Take it off those days first, with \"Edit schedules\" on the start page.", Modifier.padding(top = 16.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+    )
+}
+
 /** Form for a new exercise ([index] null) or an existing one. Back discards the changes. */
 @Composable
 fun EditExerciseScreen(vm: WorkoutViewModel, plan: Plan, workoutId: String, index: Int?) {
-    val workout = plan.workouts[workoutId] ?: return
+    val workout = plan.workouts[workoutId] ?: vm.draftWorkout(workoutId) ?: return
     val original = index?.let { workout.exercises.getOrNull(it) }
     if (index != null && original == null) return
 
@@ -423,7 +589,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 }
 
 @Composable
-private fun WorkoutInProgressNotice(padding: PaddingValues) {
+internal fun WorkoutInProgressNotice(padding: PaddingValues) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
         Text("A workout is in progress", style = MaterialTheme.typography.titleLarge)
         Text(
@@ -436,7 +602,7 @@ private fun WorkoutInProgressNotice(padding: PaddingValues) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorScaffold(
+internal fun EditorScaffold(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},

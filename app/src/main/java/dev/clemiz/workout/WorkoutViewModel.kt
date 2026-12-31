@@ -14,10 +14,17 @@ import dev.clemiz.workout.data.PastSchedule
 import dev.clemiz.workout.data.Plan
 import dev.clemiz.workout.data.PlanLoader
 import dev.clemiz.workout.data.Recommendation
+import dev.clemiz.workout.data.Schedule
+import dev.clemiz.workout.data.ScheduleState
 import dev.clemiz.workout.data.SessionLog
 import dev.clemiz.workout.data.Store
 import dev.clemiz.workout.data.Workout
 import dev.clemiz.workout.data.addKg
+import dev.clemiz.workout.data.canDeleteWorkout
+import dev.clemiz.workout.data.decodePastSchedules
+import dev.clemiz.workout.data.encode
+import dev.clemiz.workout.data.isWorkoutNameValid
+import dev.clemiz.workout.data.newWorkoutId
 import dev.clemiz.workout.data.recommend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,6 +42,10 @@ sealed interface Screen {
     data class EditWorkout(val workoutId: String) : Screen
     /** [index] null = add a new exercise at the end. */
     data class EditExercise(val workoutId: String, val index: Int?) : Screen
+    /** Weekly schedules: list of schedules. */
+    data object Schedules : Screen
+    /** [index] null = add a new schedule at the end. */
+    data class EditSchedule(val index: Int?) : Screen
 }
 
 class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -73,30 +84,39 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     var active by mutableStateOf<ActiveSession?>(null); private set
 
     /** Which weekly schedule from the plan is in use (e.g. 3 or 4 days a week). */
-    var scheduleIndex by mutableStateOf(
-        prefs.getInt("schedule", 0).coerceIn(0, ((plan?.schedules?.size ?: 1) - 1).coerceAtLeast(0))
-    ); private set
+    var scheduleIndex by mutableStateOf(0); private set
 
-    /** Schedules used before the current one, oldest first, so the streak judges past days by the schedule they had. */
-    var pastSchedules by mutableStateOf(
-        prefs.getString("pastSchedules", null).orEmpty().split(",").filter { it.isNotBlank() }.map {
-            val (until, index) = it.split(":")
-            PastSchedule(LocalDate.parse(until), index.toInt())
-        }
-    ); private set
+    /** What was planned before the current schedule, oldest first, so past days are judged by the schedule they had. */
+    var pastSchedules by mutableStateOf<List<PastSchedule>>(emptyList()); private set
+
+    private fun loadSchedules() {
+        val schedules = plan?.schedules ?: return // unreadable plan: resetPlan calls this again
+        scheduleIndex = prefs.getInt("schedule", 0).coerceIn(schedules.indices)
+        pastSchedules = decodePastSchedules(prefs.getString("pastSchedules", null).orEmpty(), schedules)
+        // Older versions stored past schedules by index: save the days now, before the schedules can change.
+        saveSchedulePrefs()
+    }
+
+    init {
+        loadSchedules()
+    }
+
+    private fun scheduleState(): ScheduleState? = plan?.let { ScheduleState(it, scheduleIndex, pastSchedules) }
+
+    private fun useSchedules(new: ScheduleState) {
+        plan = new.plan
+        scheduleIndex = new.index
+        pastSchedules = new.past
+        saveSchedulePrefs()
+    }
+
+    private fun saveSchedulePrefs() = prefs.edit()
+        .putInt("schedule", scheduleIndex)
+        .putString("pastSchedules", pastSchedules.encode())
+        .apply()
 
     fun selectSchedule(index: Int) {
-        if (index == scheduleIndex) return
-        val today = LocalDate.now()
-        // Switching again on the same day changes nothing for the days before.
-        if (pastSchedules.lastOrNull()?.until?.isBefore(today) != false) {
-            pastSchedules = pastSchedules + PastSchedule(until = today, index = scheduleIndex)
-        }
-        scheduleIndex = index
-        prefs.edit()
-            .putInt("schedule", index)
-            .putString("pastSchedules", pastSchedules.joinToString(",") { "${it.until}:${it.index}" })
-            .apply()
+        scheduleState()?.let { useSchedules(it.select(index, LocalDate.now())) }
     }
 
     val activeWorkout: Workout? get() = active?.let { plan?.workouts?.get(it.workoutId) }
@@ -269,6 +289,45 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     // --- Workout editor. Editing is blocked while a workout is in progress, because the session's weights are
     // stored by exercise position.
 
+    /**
+     * A new workout that has no exercises yet. The plan needs at least one per workout, so it isn't in [plan] or on
+     * disk, and can't be started, until its first exercise is saved. Going back before that drops it.
+     */
+    private var newWorkout by mutableStateOf<Workout?>(null)
+
+    /** The new workout without exercises, if [workoutId] is that one. */
+    fun draftWorkout(workoutId: String): Workout? = newWorkout?.takeIf { it.id == workoutId }
+
+    /** Opens the editor for a new workout. */
+    fun createWorkout(name: String) {
+        val p = plan ?: return
+        if (active != null || !isWorkoutNameValid(p, name)) return
+        val w = Workout(newWorkoutId(p, history, System.currentTimeMillis()), name.trim(), emptyList())
+        newWorkout = w
+        screen = Screen.EditWorkout(w.id)
+    }
+
+    /** Keeps the id, so the workout keeps its history (past sessions still show the name they were done under). */
+    fun renameWorkout(workoutId: String, name: String) {
+        val p = plan ?: return
+        if (active != null || !isWorkoutNameValid(p, name, exceptId = workoutId)) return
+        val draft = draftWorkout(workoutId)
+        if (draft != null) {
+            newWorkout = draft.copy(name = name.trim())
+            return
+        }
+        val w = p.workouts[workoutId] ?: return
+        if (w.name != name.trim()) savePlan(p.copy(workouts = p.workouts + (workoutId to w.copy(name = name.trim()))))
+    }
+
+    /** Does nothing if the workout is still needed, see [canDeleteWorkout]. */
+    fun deleteWorkout(workoutId: String) {
+        val p = plan ?: return
+        if (active != null || !canDeleteWorkout(p, workoutId)) return
+        savePlan(p.copy(workouts = p.workouts - workoutId))
+        screen = Screen.Editor
+    }
+
     /** Adds [exercise] at the end ([index] null) or replaces the one at [index]. */
     fun saveExercise(workoutId: String, index: Int?, exercise: Exercise) = editWorkout(workoutId) { list ->
         if (index == null) list + exercise else list.mapIndexed { i, e -> if (i == index) exercise else e }
@@ -285,8 +344,15 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun editWorkout(workoutId: String, change: (List<Exercise>) -> List<Exercise>) {
         val p = plan ?: return
         if (active != null) return
-        val w = p.workouts[workoutId] ?: return
-        val updated = p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = change(w.exercises))))
+        val w = p.workouts[workoutId] ?: draftWorkout(workoutId) ?: return
+        val exercises = change(w.exercises)
+        if (exercises.isEmpty()) return
+        savePlan(p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = exercises))))
+        newWorkout = null // now part of the plan
+    }
+
+    /** Uses [updated] from now on and saves it on the phone as the in-app edited plan. */
+    private fun savePlan(updated: Plan) {
         plan = updated
         // A fresh edit keeps whatever the bundled plan is now as "seen", so the "bundled plan changed" note only
         // shows when workout_plan.json is changed after this.
@@ -295,13 +361,30 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(io) { PlanLoader.save(app, updated) }
     }
 
+    // --- Schedule editor. Saved with the rest of the plan, and blocked during a workout like the workout editor.
+
+    /** Adds [schedule] at the end ([index] null) or replaces the one at [index]. */
+    fun saveSchedule(index: Int?, schedule: Schedule) = editSchedules { it.save(index, schedule, LocalDate.now()) }
+
+    fun deleteSchedule(index: Int) = editSchedules { it.delete(index, LocalDate.now()) }
+
+    private fun editSchedules(change: (ScheduleState) -> ScheduleState) {
+        if (active != null) return
+        val updated = change(scheduleState() ?: return)
+        useSchedules(updated)
+        savePlan(updated.plan)
+    }
+
     /** Throws away the in-app edits and goes back to the bundled workout_plan.json. */
     fun resetPlan() {
         if (active != null) return
         viewModelScope.launch {
             withContext(io) { PlanLoader.reset(app) }
+            val before = scheduleState()
             loadPlan()
-            plan?.let { scheduleIndex = scheduleIndex.coerceIn(0, it.schedules.size - 1) }
+            val bundled = plan
+            if (before != null && bundled != null) useSchedules(before.reset(bundled, LocalDate.now()))
+            else loadSchedules() // the edited plan couldn't be read, so they weren't loaded yet
         }
     }
 
@@ -313,8 +396,13 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
             Screen.History -> Screen.Home
             is Screen.Detail -> if (s.justFinished) Screen.Home else Screen.History
             Screen.Editor -> Screen.Home
-            is Screen.EditWorkout -> Screen.Editor
+            is Screen.EditWorkout -> {
+                newWorkout = null
+                Screen.Editor
+            }
             is Screen.EditExercise -> Screen.EditWorkout(s.workoutId)
+            Screen.Schedules -> Screen.Home
+            is Screen.EditSchedule -> Screen.Schedules
         }
         return true
     }

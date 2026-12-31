@@ -28,8 +28,10 @@ class SkippedTest {
         LocalDate.parse(date).atTime(18, 0).toInstant(ZoneOffset.UTC).toEpochMilli(), 3_600_000, workout.id, workout.name, emptyList(),
     )
 
-    private fun skipped(history: List<SessionLog>, today: String, schedule: Int = 0) =
-        findSkipped(plan, schedule, history, LocalDate.parse(today), zone = ZoneOffset.UTC)
+    private fun skipped(
+        history: List<SessionLog>, today: String, schedule: Int = 0, past: List<PastSchedule> = emptyList(),
+    ) =
+        findSkipped(plan, schedule, past, history, LocalDate.parse(today), zone = ZoneOffset.UTC)
             .map { it.workout.id to it.day.toString() }
 
     @Test fun noHistoryMeansNoSkips() = assertEquals(emptyList<Any>(), skipped(emptyList(), "2026-12-15"))
@@ -76,6 +78,25 @@ class SkippedTest {
         listOf("back" to "2026-12-11"),
         skipped(listOf(log(chest, "2026-12-08"), log(arms, "2026-12-11")), "2026-12-15"),
     )
+
+    @Test fun daysAreJudgedByTheScheduleTheyHad() {
+        // On the 3-day schedule everything was done; the 4-day one, picked today, also has arms on Wednesday, chest on
+        // Friday and back on Sunday.
+        val done = listOf(log(chest, "2026-12-08"), log(back, "2026-12-11"), log(arms, "2026-12-13"))
+        val past = listOf(PastSchedule(LocalDate.parse("2026-12-15"), plan.schedules[0].days))
+        assertEquals(listOf("chest" to "2026-12-11"), skipped(done, "2026-12-15", schedule = 1))
+        assertEquals(emptyList<Any>(), skipped(done, "2026-12-15", schedule = 1, past = past))
+        // A workout that was planned and missed stays skipped, also if the schedule in use now doesn't have it that day.
+        assertEquals(
+            listOf("back" to "2026-12-11"),
+            skipped(done.filter { it.workoutId != "back" }, "2026-12-15", schedule = 1, past = past),
+        )
+    }
+
+    @Test fun workoutsNoLongerInThePlanAreNotSkipped() {
+        val past = listOf(PastSchedule(LocalDate.parse("2026-12-15"), mapOf(TUESDAY to "chest", FRIDAY to "gone")))
+        assertEquals(emptyList<Any>(), skipped(listOf(log(chest, "2026-12-08")), "2026-12-15", past = past))
+    }
 
     @Test fun nextWorkoutSkipsRestDays() =
         assertEquals("back" to "2026-12-18", nextWorkout(plan, 0, LocalDate.parse("2026-12-15"))!!.let { it.workout.id to it.day.toString() })
