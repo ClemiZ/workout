@@ -24,6 +24,11 @@ exercises. **Edit schedules** next to "This week" lets you pick the workout (or 
 and delete schedules. Those edits are saved on the phone and replace this file until you tap **Reset to bundled plan**
 in the workout editor, so edits made here after that won't show up until you reset.
 
+**Add workout** in the same editor makes a workout of your own: give it a name, then add its exercises (it is saved with
+the first one). Start it from the home screen with "Do a different workout" or "Work out anyway". Open a workout in the
+editor to rename or delete it; one that is still in the weekly plan can't be deleted. A reset removes your own workouts
+too, but keeps your history.
+
 ## Build & install
 
 ```powershell

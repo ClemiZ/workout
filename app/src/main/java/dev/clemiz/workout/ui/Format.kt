@@ -41,3 +41,6 @@ fun daysAgo(epochMs: Long): String {
 
 /** "62.5 kg" for a typed weight, or null if nothing was entered. */
 fun weightLabel(w: String): String? = w.trim().takeIf { it.isNotEmpty() }?.let { "$it kg" }
+
+/** 1 exercise, 8 exercises */
+fun exerciseCount(n: Int): String = if (n == 1) "1 exercise" else "$n exercises"
