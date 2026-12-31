@@ -53,7 +53,13 @@ class StreakTest {
 
     @Test fun restDayStaysRenewed() = check(streak(dec(9), 8), 1, renewed = true)
 
-    @Test fun extraWorkoutOnARestDayDoesNotCount() = check(streak(dec(10), 8, 10), 1, renewed = true)
+    @Test fun extraWorkoutOnARestDayCounts() {
+        check(streak(dec(10), 8, 10), 2, renewed = true)
+        check(streak(dec(11), 8, 9, 10, 11), 4, renewed = true)
+    }
+
+    @Test fun extraWorkoutDoesNotStandInForThePlannedOne() =
+        check(streak(dec(12), 8, 10), 2, renewed = false, saveOn = dec(12))
 
     @Test fun twoWorkoutsOnOneDayCountOnce() = check(streak(dec(8), 8, 8), 1, renewed = true)
 
@@ -82,9 +88,12 @@ class StreakTest {
         assertEquals(dec(14), s.startDay)
     }
 
-    @Test fun workoutTwoDaysAfterAMissDoesNotSaveIt() =
+    @Test fun workoutTwoDaysAfterAMissCountsButDoesNotSaveIt() {
         // Tuesday missed; Thursday is a rest day, so only Friday can save it now.
-        check(streak(dec(10), 6, 10), 1, renewed = false, saveOn = dec(11))
+        check(streak(dec(10), 6, 10), 2, renewed = false, saveOn = dec(11))
+        check(streak(dec(11), 6, 10, 11), 3, renewed = true)
+        check(streak(dec(12), 6, 10), 0, renewed = false)
+    }
 
     @Test fun plannedDayRightAfterAMissIsTheLastChance() {
         // 4 days: Tuesday missed, Wednesday is both the day after and the next planned day.
@@ -104,9 +113,10 @@ class StreakTest {
         check(streak(dec(14), *days, schedule = 1, past = past), 5, renewed = true)
         // From then on Wednesday is planned.
         check(streak(dec(16), *days, 15, schedule = 1, past = past), 6, renewed = false)
-        // 4 days until the 7th (the 2nd counts), 3 days until the 14th (the 9th isn't a miss), then 4 days.
+        // 4 days until the 7th (the 2nd and 4th are missed: starts over on the 6th), 3 days until the 14th (only the
+        // 8th is missed, not the 9th), then 4 days.
         val twice = listOf(PastSchedule(dec(7), 1), PastSchedule(dec(14), 0))
-        check(streak(dec(14), 1, 2, 4, 6, 11, 13, schedule = 1, past = twice), 6, renewed = true)
+        check(streak(dec(14), 1, 6, 11, 13, schedule = 1, past = twice), 3, renewed = true)
     }
 
     /** A streak from [start] with every planned workout done up to and including [last]. */
@@ -153,5 +163,7 @@ class StreakTest {
         assertNull(frozen.milestone(dec(9)))
         // Saved on the 9th: the milestone is still news.
         assertEquals("7 days", streak(dec(9), 1, 4, 6, 9).milestone(dec(9)))
+        // Also when an extra workout on the 10th came before the one that saved it.
+        assertEquals("7 days", streak(dec(11), 1, 4, 6, 10, 11).milestone(dec(11)))
     }
 }
