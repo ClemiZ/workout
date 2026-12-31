@@ -435,9 +435,9 @@ private fun StreakInfo(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Section(
                     "What is a streak?",
-                    "It counts the planned workouts you keep up with. Your first saved workout starts it, and every " +
-                        "planned workout you finish adds 1. The flame is blue when you're done for today, and gray " +
-                        "when a workout is still open or the streak is frozen.",
+                    "It counts the days you work out while keeping up with your plan. Your first saved workout starts " +
+                        "it, and every day with a workout adds 1, extra workouts on rest days too. The flame is blue " +
+                        "when you're done for today, and gray when a workout is still open or the streak is frozen.",
                 )
                 Spacer(Modifier.height(16.dp))
                 Section(
