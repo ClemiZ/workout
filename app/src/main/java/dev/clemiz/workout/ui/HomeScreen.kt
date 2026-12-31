@@ -267,7 +267,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             onDismissRequest = { pickWorkout = false },
             title = { Text(if (todays == null) "Work out anyway" else "Do a different workout") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         if (todays == null) "Pick a workout to do on this rest day."
                         else "Pick a workout to do instead of ${todays.name}.",
