@@ -303,7 +303,11 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         val p = plan ?: return
         if (active != null) return
         val w = p.workouts[workoutId] ?: return
-        val updated = p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = change(w.exercises))))
+        savePlan(p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = change(w.exercises)))))
+    }
+
+    /** Uses [updated] from now on and saves it on the phone as the in-app edited plan. */
+    private fun savePlan(updated: Plan) {
         plan = updated
         // A fresh edit keeps whatever the bundled plan is now as "seen", so the "bundled plan changed" note only
         // shows when workout_plan.json is changed after this.
@@ -323,9 +327,7 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         if (active != null) return
         val updated = change(scheduleState() ?: return)
         useSchedules(updated)
-        if (!planEdited) prefs.edit().putString("bundledPlanHash", bundledHash()).apply() // see editWorkout
-        planEdited = true
-        viewModelScope.launch(io) { PlanLoader.save(app, updated.plan) }
+        savePlan(updated.plan)
     }
 
     /** Throws away the in-app edits and goes back to the bundled workout_plan.json. */
