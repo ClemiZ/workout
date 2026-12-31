@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.clemiz.workout.R
 import dev.clemiz.workout.Screen
 import dev.clemiz.workout.WorkoutViewModel
@@ -69,7 +70,12 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
-    val today = LocalDate.now()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    // The app often stays in memory overnight; coming back to it has to show the new day.
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now()
+        onPauseOrDispose {}
+    }
     val todays = plan.workoutFor(today.dayOfWeek, vm.scheduleIndex)
     val active = vm.active
     var confirmStart by remember { mutableStateOf<Workout?>(null) }
