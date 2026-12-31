@@ -157,11 +157,11 @@ fun EditorScreen(vm: WorkoutViewModel, plan: Plan) {
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset all workouts?") },
+            title = { Text("Reset workouts and schedules?") },
             text = {
                 Text(
-                    "Every change made in the app is lost, including workouts you added and your changes to the weekly " +
-                        "plan. workout_plan.json is used again. Your history is kept.",
+                    "Every change made in the app is lost, including workouts and schedules you added. " +
+                        "workout_plan.json is used again. Your history is kept.",
                 )
             },
             confirmButton = {
@@ -376,12 +376,12 @@ private fun DeleteWorkoutDialog(plan: Plan, workout: Workout, onDismiss: () -> U
                 return@AlertDialog
             }
             Column {
-                Text("It is still in the weekly plan:")
+                Text("It is still in your weekly schedules:")
                 usesOfWorkout(plan, workout.id).forEach { use ->
                     val days = use.days.joinToString { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }
                     Text("${use.schedule}: $days", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurface)
                 }
-                Text("Take it off those days first.", Modifier.padding(top = 16.dp))
+                Text("Take it off those days first, with \"Edit schedules\" on the start page.", Modifier.padding(top = 16.dp))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },

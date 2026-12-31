@@ -225,7 +225,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                         )
                         if (w != null) {
                             Text(
-                                "${w.exercises.size} exercises",
+                                exerciseCount(w.exercises.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -293,7 +293,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                                 }
                             }
                             Text(
-                                "${w.exercises.size} exercises",
+                                exerciseCount(w.exercises.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
