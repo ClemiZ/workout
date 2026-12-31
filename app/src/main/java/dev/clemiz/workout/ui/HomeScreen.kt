@@ -398,7 +398,7 @@ private fun StreakCircle(streak: Streak, modifier: Modifier = Modifier) {
             // Grows into a pill if a long number or a large font doesn't fit.
             .defaultMinSize(minWidth = 64.dp, minHeight = 64.dp)
             .background(if (streak.renewed) StreakBlue else StreakGray, CircleShape)
-            .padding(horizontal = 10.dp)
+            .padding(horizontal = 6.dp)
             .wrapContentSize(),
         color = Color.White,
         style = MaterialTheme.typography.headlineMedium,
