@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import dev.clemiz.workout.data.ActiveSession
 import dev.clemiz.workout.data.Exercise
 import dev.clemiz.workout.data.ExerciseLog
+import dev.clemiz.workout.data.PastSchedule
 import dev.clemiz.workout.data.Plan
 import dev.clemiz.workout.data.PlanLoader
 import dev.clemiz.workout.data.Recommendation
@@ -21,6 +22,7 @@ import dev.clemiz.workout.data.recommend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 sealed interface Screen {
@@ -75,9 +77,26 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.getInt("schedule", 0).coerceIn(0, ((plan?.schedules?.size ?: 1) - 1).coerceAtLeast(0))
     ); private set
 
+    /** Schedules used before the current one, oldest first, so the streak judges past days by the schedule they had. */
+    var pastSchedules by mutableStateOf(
+        prefs.getString("pastSchedules", null).orEmpty().split(",").filter { it.isNotBlank() }.map {
+            val (until, index) = it.split(":")
+            PastSchedule(LocalDate.parse(until), index.toInt())
+        }
+    ); private set
+
     fun selectSchedule(index: Int) {
+        if (index == scheduleIndex) return
+        val today = LocalDate.now()
+        // Switching again on the same day changes nothing for the days before.
+        if (pastSchedules.lastOrNull()?.until?.isBefore(today) != false) {
+            pastSchedules = pastSchedules + PastSchedule(until = today, index = scheduleIndex)
+        }
         scheduleIndex = index
-        prefs.edit().putInt("schedule", index).apply()
+        prefs.edit()
+            .putInt("schedule", index)
+            .putString("pastSchedules", pastSchedules.joinToString(",") { "${it.until}:${it.index}" })
+            .apply()
     }
 
     val activeWorkout: Workout? get() = active?.let { plan?.workouts?.get(it.workoutId) }
