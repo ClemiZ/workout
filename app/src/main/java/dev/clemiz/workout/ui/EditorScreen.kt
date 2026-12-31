@@ -74,8 +74,8 @@ import java.util.Locale
 
 private const val DEFAULT_INCREMENT = 2.5
 
-/** Longer names don't fit the top bar. */
-private const val MAX_WORKOUT_NAME = 40
+/** Longer names don't fit the top bar next to the timer. */
+private const val MAX_WORKOUT_NAME = 30
 
 /** List of workouts to edit or add to, plus "Reset to bundled plan" once something was changed. */
 @Composable
