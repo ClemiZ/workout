@@ -2,8 +2,10 @@ package dev.clemiz.workout.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,12 +23,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.clemiz.workout.R
@@ -177,15 +178,23 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
             Spacer(Modifier.height(28.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("This week", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (plan.schedules.size > 1) {
-                    SingleChoiceSegmentedButtonRow {
-                        plan.schedules.forEachIndexed { i, sch ->
-                            SegmentedButton(
-                                selected = vm.scheduleIndex == i,
-                                onClick = { vm.selectSchedule(i) },
-                                shape = SegmentedButtonDefaults.itemShape(i, plan.schedules.size),
-                            ) { Text(sch.name) }
-                        }
+                TextButton(
+                    onClick = { vm.navigate(Screen.Schedules) },
+                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                ) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Edit schedules")
+                }
+            }
+            if (plan.schedules.size > 1) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    plan.schedules.forEachIndexed { i, sch ->
+                        FilterChip(
+                            selected = vm.scheduleIndex == i,
+                            onClick = { vm.selectSchedule(i) },
+                            label = { Text(sch.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        )
                     }
                 }
             }

@@ -39,6 +39,10 @@ sealed interface Screen {
     data class EditWorkout(val workoutId: String) : Screen
     /** [index] null = add a new exercise at the end. */
     data class EditExercise(val workoutId: String, val index: Int?) : Screen
+    /** Weekly schedules: list of schedules. */
+    data object Schedules : Screen
+    /** [index] null = add a new schedule at the end. */
+    data class EditSchedule(val index: Int?) : Screen
 }
 
 class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -347,6 +351,8 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
             Screen.Editor -> Screen.Home
             is Screen.EditWorkout -> Screen.Editor
             is Screen.EditExercise -> Screen.EditWorkout(s.workoutId)
+            Screen.Schedules -> Screen.Home
+            is Screen.EditSchedule -> Screen.Schedules
         }
         return true
     }

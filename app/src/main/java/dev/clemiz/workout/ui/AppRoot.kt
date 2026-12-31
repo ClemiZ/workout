@@ -36,6 +36,8 @@ fun AppRoot(vm: WorkoutViewModel = viewModel()) {
                     is Screen.EditWorkout -> EditWorkoutScreen(vm, plan, s.workoutId)
                     // key: a fresh form (and saved state) per exercise
                     is Screen.EditExercise -> key(s) { EditExerciseScreen(vm, plan, s.workoutId, s.index) }
+                    Screen.Schedules -> SchedulesScreen(vm, plan)
+                    is Screen.EditSchedule -> key(s) { EditScheduleScreen(vm, plan, s.index) }
                 }
             }
         }
