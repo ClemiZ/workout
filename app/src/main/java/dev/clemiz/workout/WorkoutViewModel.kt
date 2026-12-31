@@ -14,11 +14,12 @@ import dev.clemiz.workout.data.PastSchedule
 import dev.clemiz.workout.data.Plan
 import dev.clemiz.workout.data.PlanLoader
 import dev.clemiz.workout.data.Recommendation
+import dev.clemiz.workout.data.Schedule
+import dev.clemiz.workout.data.ScheduleState
 import dev.clemiz.workout.data.SessionLog
 import dev.clemiz.workout.data.Store
 import dev.clemiz.workout.data.Workout
 import dev.clemiz.workout.data.addKg
-import dev.clemiz.workout.data.afterChange
 import dev.clemiz.workout.data.decodePastSchedules
 import dev.clemiz.workout.data.encode
 import dev.clemiz.workout.data.recommend
@@ -86,23 +87,29 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         scheduleIndex = prefs.getInt("schedule", 0).coerceIn(schedules.indices)
         pastSchedules = decodePastSchedules(prefs.getString("pastSchedules", null).orEmpty(), schedules)
         // Older versions stored past schedules by index: save the days now, before the schedules can change.
-        saveScheduleState()
+        saveSchedulePrefs()
     }
-
-    private fun saveScheduleState() = prefs.edit()
-        .putInt("schedule", scheduleIndex)
-        .putString("pastSchedules", pastSchedules.encode())
-        .apply()
 
     init {
         loadSchedules()
     }
 
+    private fun scheduleState(): ScheduleState? = plan?.let { ScheduleState(it, scheduleIndex, pastSchedules) }
+
+    private fun useSchedules(new: ScheduleState) {
+        plan = new.plan
+        scheduleIndex = new.index
+        pastSchedules = new.past
+        saveSchedulePrefs()
+    }
+
+    private fun saveSchedulePrefs() = prefs.edit()
+        .putInt("schedule", scheduleIndex)
+        .putString("pastSchedules", pastSchedules.encode())
+        .apply()
+
     fun selectSchedule(index: Int) {
-        val schedules = plan?.schedules ?: return
-        pastSchedules = pastSchedules.afterChange(schedules[scheduleIndex].days, schedules[index].days, LocalDate.now())
-        scheduleIndex = index
-        saveScheduleState()
+        scheduleState()?.let { useSchedules(it.select(index, LocalDate.now())) }
     }
 
     val activeWorkout: Workout? get() = active?.let { plan?.workouts?.get(it.workoutId) }
@@ -301,13 +308,32 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(io) { PlanLoader.save(app, updated) }
     }
 
+    // --- Schedule editor. Saved with the rest of the plan, and blocked during a workout like the workout editor.
+
+    /** Adds [schedule] at the end ([index] null) or replaces the one at [index]. */
+    fun saveSchedule(index: Int?, schedule: Schedule) = editSchedules { it.save(index, schedule, LocalDate.now()) }
+
+    fun deleteSchedule(index: Int) = editSchedules { it.delete(index, LocalDate.now()) }
+
+    private fun editSchedules(change: (ScheduleState) -> ScheduleState) {
+        if (active != null) return
+        val updated = change(scheduleState() ?: return)
+        useSchedules(updated)
+        if (!planEdited) prefs.edit().putString("bundledPlanHash", bundledHash()).apply() // see editWorkout
+        planEdited = true
+        viewModelScope.launch(io) { PlanLoader.save(app, updated.plan) }
+    }
+
     /** Throws away the in-app edits and goes back to the bundled workout_plan.json. */
     fun resetPlan() {
         if (active != null) return
         viewModelScope.launch {
             withContext(io) { PlanLoader.reset(app) }
+            val before = scheduleState()
             loadPlan()
-            plan?.let { scheduleIndex = scheduleIndex.coerceIn(0, it.schedules.size - 1) }
+            val bundled = plan
+            if (before != null && bundled != null) useSchedules(before.reset(bundled, LocalDate.now()))
+            else loadSchedules() // the edited plan couldn't be read, so they weren't loaded yet
         }
     }
 
