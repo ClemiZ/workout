@@ -2,17 +2,16 @@ package dev.clemiz.workout.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -41,10 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -166,7 +164,7 @@ fun HomeScreen(vm: WorkoutViewModel, plan: Plan) {
                 Spacer(Modifier.height(16.dp))
             }
 
-            StreakCircle(streak, Modifier.align(Alignment.CenterHorizontally))
+            StreakCard(streak)
             Spacer(Modifier.height(16.dp))
 
             TodayCard(
@@ -382,28 +380,37 @@ private fun Banner(
     }
 }
 
-/** The streak's number in a circle: blue when it needs nothing more today, gray when it does (or there is none). */
+/** The streak's number, with a circle: blue when it needs nothing more today, gray when it does (or there is none). */
 @Composable
-private fun StreakCircle(streak: Streak, modifier: Modifier = Modifier) {
+private fun StreakCard(streak: Streak) {
     val state = when {
         streak.count == 0 -> "not started"
         streak.isFrozen -> "frozen"
         streak.renewed -> "renewed"
         else -> "not renewed yet"
     }
-    Text(
-        "${streak.count}",
-        modifier
-            .clearAndSetSemantics { contentDescription = "Streak: ${streak.count}, $state" }
-            // Grows into a pill if a long number or a large font doesn't fit.
-            .defaultMinSize(minWidth = 64.dp, minHeight = 64.dp)
-            .background(if (streak.renewed) StreakBlue else StreakGray, CircleShape)
-            .padding(horizontal = 6.dp)
-            .wrapContentSize(),
-        color = Color.White,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold,
-    )
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text("Your streak", style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .background(if (streak.renewed) StreakBlue else StreakGray, CircleShape)
+                        .semantics { contentDescription = state },
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${streak.count}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
 }
 
 @Composable
