@@ -119,6 +119,13 @@ class StreakTest {
         check(streak(dec(14), 1, 6, 11, 13, schedule = 1, past = twice), 3, renewed = true)
     }
 
+    @Test fun aPastDayStaysPlannedWhenItsWorkoutIsDeleted() {
+        // Friday the 4th was missed and saved on Tuesday the 8th, a planned day then. As a rest day it wouldn't save
+        // the streak, and missing Friday the 11th would have ended it.
+        val past = listOf(PastSchedule(dec(14), mapOf(TUESDAY to "deleted", FRIDAY to "back")))
+        check(streak(dec(14), 1, 8, past = past), 2, renewed = false, saveOn = dec(15))
+    }
+
     /** A streak from [start] with every planned workout done up to and including [last]. */
     private fun unbroken(start: LocalDate, last: LocalDate, today: LocalDate): Streak {
         val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }
