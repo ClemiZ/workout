@@ -96,15 +96,17 @@ class StreakTest {
     @Test fun aSavedStreakCanFreezeAgain() = check(streak(dec(16), 8, 13), 2, renewed = false, saveOn = dec(16))
 
     @Test fun switchingSchedulesKeepsThePastAsItWas() {
-        val days = intArrayOf(1, 4, 6, 8, 11, 13)
-        // On the 4-day schedule the Wednesdays would have been planned; it was only picked on the 14th.
+        // Friday the 4th was missed and saved on Sunday. On the 4-day schedule, Wednesday the 2nd would have been
+        // missed as well and the streak lost; it was only picked on the 14th.
+        val days = intArrayOf(1, 6, 8, 11, 13)
         val past = listOf(PastSchedule(until = dec(14), index = 0))
-        check(streak(dec(14), *days, schedule = 1, past = past), 6, renewed = true)
+        check(streak(dec(14), *days, schedule = 1), 4, renewed = true)
+        check(streak(dec(14), *days, schedule = 1, past = past), 5, renewed = true)
         // From then on Wednesday is planned.
-        check(streak(dec(16), *days, 15, schedule = 1, past = past), 7, renewed = false)
-        // 4 days until the 7th, then 3 days until the 14th, then 4 days.
+        check(streak(dec(16), *days, 15, schedule = 1, past = past), 6, renewed = false)
+        // 4 days until the 7th (the 2nd counts), 3 days until the 14th (the 9th isn't a miss), then 4 days.
         val twice = listOf(PastSchedule(dec(7), 1), PastSchedule(dec(14), 0))
-        check(streak(dec(14), 1, 2, 4, 6, 8, 11, 13, schedule = 1, past = twice), 7, renewed = true)
+        check(streak(dec(14), 1, 2, 4, 6, 11, 13, schedule = 1, past = twice), 6, renewed = true)
     }
 
     /** A streak from [start] with every planned workout done up to and including [last]. */
