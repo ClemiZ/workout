@@ -10,7 +10,7 @@ Simple Android app: shows today's day and planned workout, walks through the exe
 Everything lives in `app/src/main/assets/workout_plan.json`:
 
 - `schedules`: named weekly schedules (`MONDAY` … `SUNDAY` → workout id; days left out are rest days).
-  The plan has "3 days" and "4 days"; switch between them on the home screen.
+  The plan has "3 days" and "4 days"; switch between them on the home screen, or add your own there.
 - `workouts[].exercises[]`: `name`, `sets`, `reps` (free text), optional `rest`, `notes`,
   `gif`, `weighted: false` for bodyweight/timed exercises (hides the weight fields) and
   `optional: true` for the rows you can drop when tired (shown with an "Optional" tag).
@@ -20,8 +20,9 @@ Everything lives in `app/src/main/assets/workout_plan.json`:
 After editing, rebuild and reinstall. History is kept (it is matched to exercises by name).
 
 You can also edit workouts on the phone: the pencil on the home screen lets you add, edit, reorder and delete
-exercises. Those edits are saved on the phone and replace this file until you tap **Reset to bundled plan**
-in the editor, so edits made here after that won't show up until you reset.
+exercises. **Edit schedules** next to "This week" lets you pick the workout (or rest) for each weekday, and add, rename
+and delete schedules. Those edits are saved on the phone and replace this file until you tap **Reset to bundled plan**
+in the workout editor, so edits made here after that won't show up until you reset.
 
 ## Build & install
 
@@ -38,7 +39,7 @@ If it fails:
 - *INSTALL_FAILED_UPDATE_INCOMPATIBLE*: the app on the phone was signed by another computer's debug key.
   Uninstalling fixes it but **deletes your history**; back up `files/history.json` first
   (`adb exec-out run-as dev.clemiz.workout cat files/history.json > history.json`).
-- If you edited workouts in the app, changes to `workout_plan.json` only show after **Reset to bundled plan**.
+- If you edited workouts or schedules in the app, changes to `workout_plan.json` only show after **Reset to bundled plan**.
 
 ## Behaviour notes
 
@@ -58,7 +59,7 @@ If it fails:
 - The card under it is your streak: it goes up by 1 every day you work out, also on rest days. A blue flame means
   you're done for today, a gray one that a workout is still open. Miss a planned one and the streak freezes; work out
   the next day or on the next planned day to save it, otherwise it goes back to 0. Only saved workouts count. Tap the
-  card for the rules.
+  card for the rules. Changing your weekly plan counts from that day on; the days before keep the plan they had.
 - Data is stored on the phone only (`history.json` in the app's private storage).
 
 ## Exercise GIFs

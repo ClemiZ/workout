@@ -423,7 +423,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 }
 
 @Composable
-private fun WorkoutInProgressNotice(padding: PaddingValues) {
+internal fun WorkoutInProgressNotice(padding: PaddingValues) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
         Text("A workout is in progress", style = MaterialTheme.typography.titleLarge)
         Text(
@@ -436,7 +436,7 @@ private fun WorkoutInProgressNotice(padding: PaddingValues) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorScaffold(
+internal fun EditorScaffold(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
