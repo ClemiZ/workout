@@ -13,7 +13,7 @@ There is no backend, account, or network use except loading GIFs from `https://`
 - Package / applicationId: `dev.clemiz.workout`
 - minSdk 26, targetSdk 36, compileSdk 37, Java 17
 - Libraries: Compose BOM, Material 3, lifecycle-viewmodel-compose, Coil 3 (+ gif, okhttp)
-- Build: `./gradlew assembleDebug` / `./gradlew installDebug`. There are no tests yet.
+- Build: `./gradlew assembleDebug` / `./gradlew installDebug`. Unit tests for the plan logic: `./gradlew testDebugUnitTest`.
 
 ## Code map
 
@@ -28,13 +28,14 @@ There is no backend, account, or network use except loading GIFs from `https://`
 | `WorkoutApp.kt` | Application class; registers Coil's GIF decoder. |
 | `MainActivity.kt` | Hosts `AppRoot` inside `WorkoutTheme`. |
 | `ui/AppRoot.kt` | Switches on `vm.screen`; shows a plan error screen if the JSON fails to load. |
-| `ui/HomeScreen.kt` | Banner (skipped-workout suggestion or a rotating phrase), today's workout card with "Do a different workout" / "Work out anyway", Resume card, week overview, schedule switcher, start any workout. |
+| `ui/HomeScreen.kt` | Banner (streak news, skipped-workout suggestion or a rotating phrase), streak circle, today's workout card with "Do a different workout" / "Work out anyway", Resume card, week overview, schedule switcher, start any workout. |
 | `data/Skipped.kt` | `findSkipped` (planned workouts from the last 7 days that weren't done) and `nextWorkout`. Tested in `app/src/test`. |
+| `data/Streak.kt` | `findStreak` (count, renewed, frozen) and `milestone`. Tested in `app/src/test`. |
 | `ui/WorkoutScreen.kt` | The active workout: one exercise per page, timer, recommendation, weights, Reps reached. |
 | `ui/HistoryScreen.kt` | Last-30-days list and the session detail screen (also shown right after finishing). |
 | `ui/EditorScreen.kt` | Workout editor: workout list, one workout's exercises (reorder/delete/add), exercise form, GIF picker. |
 | `ui/Format.kt` | Clock, duration, date and weight formatting. |
-| `ui/Theme.kt` | Material theme (dynamic colour on Android 12+), `FinishGreen`. |
+| `ui/Theme.kt` | Material theme (dynamic colour on Android 12+), `FinishGreen`, `StreakBlue`, `StreakGray`. |
 
 (Kotlin paths are relative to `app/src/main/java/dev/clemiz/workout/`.)
 
@@ -78,10 +79,31 @@ EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes
 - **Skipped** (`findSkipped`): each planned day of the last 7 days (today not included, nothing before the first
   logged session) needs a session of its workout. A session counts for the latest open planned day of that workout
   on or before it (making up a skip, also today), else for the earliest later one (done early / swapped days).
-- **Banner** (hidden while a workout is in progress): if no workout was logged today yet, suggests the most
+- **Banner** (hidden while a workout is in progress): first the streak line, if there is one (`streakHeadline`, see
+  below). Then, if no workout was logged today yet, suggests the most
   recent skipped workout ("Do it today") unless it's also today's or tomorrow's workout.
-  Otherwise it shows one phrase picked at random from
+  With neither, it shows one phrase picked at random from
   `bannerPhrases` each time Home opens (some only on rest days, with no skips, or naming the next workout).
+
+## Streak
+
+Worked out from `history.json` each time (`findStreak`); no counter is stored. So only saved workouts count (Finish, or
+Stop → keep), and deleting one from the history takes it out of the streak again.
+
+- Any workout starts a streak at 1. After that, each planned day with a workout adds 1, at most once a day. Which
+  workout doesn't matter ("Do a different workout" counts). Extra workouts on rest days don't add anything, and doing a
+  workout early on a rest day doesn't cover its planned day.
+- A planned day without a workout **freezes** the streak from the next day on. A workout on the day after the miss, or
+  on the next planned day, saves it and adds 1; otherwise it is back to 0 the day after that planned day.
+- **Circle** under the banner: the count, blue if the streak needs nothing more today (workout done, or a rest day),
+  gray if today's workout is still open, the streak is frozen, or there is none.
+- **Banner lines**: "Finish a workout to start a streak" at 0, "Your streak is frozen, work out today/tomorrow/on … to
+  save your streak!" and milestones always show; "You currently have a streak of N" is one of the rotating phrases.
+- **Milestones** go by how long the streak has lasted, not by its count: 7 days, 1-11 months, then every year. One shows
+  from the day it is reached until the end of the next workout day.
+- **Switching schedules** keeps past days judged by the schedule they had: `selectSchedule` saves the old one with the
+  date in SharedPreferences `settings` → `pastSchedules` (`until:index,…`). Changing the days of a schedule in
+  `workout_plan.json` does change how past days are judged.
 
 ## Workout flow
 
