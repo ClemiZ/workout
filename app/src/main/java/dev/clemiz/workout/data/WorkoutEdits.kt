@@ -3,12 +3,14 @@ package dev.clemiz.workout.data
 import java.time.DayOfWeek
 
 /**
- * An id for a workout made in the app. No workout in [plan] and no session in [history] has it, so a new workout never
- * takes over the history of a deleted one. The prefix keeps it apart from the ids written in workout_plan.json.
+ * An id for a workout made in the app at [now] (epoch ms). No workout in [plan] and no session in [history] has it, so
+ * a new workout never takes over the history of a deleted one. It goes by the time rather than counting up, so an id
+ * isn't used twice even if nothing is left of the first workout. The prefix keeps it apart from the ids written in
+ * workout_plan.json.
  */
-fun newWorkoutId(plan: Plan, history: List<SessionLog>): String {
+fun newWorkoutId(plan: Plan, history: List<SessionLog>, now: Long): String {
     val taken = history.mapTo(HashSet(plan.workouts.keys)) { it.workoutId }
-    return generateSequence(1) { it + 1 }.map { "custom_$it" }.first { it !in taken }
+    return generateSequence(now) { it + 1 }.map { "custom_$it" }.first { it !in taken }
 }
 
 /** True if another workout than [exceptId] has this name, ignoring case and spaces around it. */

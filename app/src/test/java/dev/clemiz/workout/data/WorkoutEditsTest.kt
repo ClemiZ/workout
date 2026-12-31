@@ -12,13 +12,13 @@ import java.time.DayOfWeek.WEDNESDAY
 class WorkoutEditsTest {
     private fun workout(id: String, name: String) = Workout(id, name, emptyList())
 
-    // 3 days: Tue chest, Fri back. 4 days: Tue chest, Fri chest, Sun back. Legs and custom_1 are not planned.
+    // 3 days: Tue chest, Fri back. 4 days: Tue chest, Fri chest, Sun back. Legs and custom_1000 are not planned.
     private val plan = Plan(
         listOf(
             Schedule("3 days", mapOf(TUESDAY to "chest", FRIDAY to "back")),
             Schedule("4 days", mapOf(SUNDAY to "back", FRIDAY to "chest", TUESDAY to "chest")),
         ),
-        listOf(workout("chest", "Chest + Abs"), workout("back", "Back"), workout("legs", "Legs"), workout("custom_1", "Core "))
+        listOf(workout("chest", "Chest + Abs"), workout("back", "Back"), workout("legs", "Legs"), workout("custom_1000", "Core "))
             .associateBy { it.id },
     )
 
@@ -26,12 +26,12 @@ class WorkoutEditsTest {
 
     // --- Ids
 
-    @Test fun newIdIsNotInThePlan() = assertEquals("custom_2", newWorkoutId(plan, emptyList()))
+    @Test fun newIdGoesByTheTime() = assertEquals("custom_2000", newWorkoutId(plan, listOf(log("chest")), now = 2000))
+
+    @Test fun newIdIsNotInThePlan() = assertEquals("custom_1001", newWorkoutId(plan, emptyList(), now = 1000))
 
     @Test fun newIdIsNotOneOfADeletedWorkoutWithHistory() =
-        assertEquals("custom_4", newWorkoutId(plan, listOf(log("custom_3"), log("custom_2"), log("chest"))))
-
-    @Test fun firstNewId() = assertEquals("custom_1", newWorkoutId(plan.copy(workouts = emptyMap()), emptyList()))
+        assertEquals("custom_1003", newWorkoutId(plan, listOf(log("custom_1002"), log("custom_1001")), now = 1000))
 
     // --- Names
 

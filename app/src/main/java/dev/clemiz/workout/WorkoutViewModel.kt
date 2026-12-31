@@ -285,7 +285,7 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     fun createWorkout(name: String) {
         val p = plan ?: return
         if (active != null || !isWorkoutNameValid(p, name)) return
-        val w = Workout(newWorkoutId(p, history), name.trim(), emptyList())
+        val w = Workout(newWorkoutId(p, history, System.currentTimeMillis()), name.trim(), emptyList())
         newWorkout = w
         screen = Screen.EditWorkout(w.id)
     }
