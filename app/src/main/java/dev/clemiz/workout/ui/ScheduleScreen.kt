@@ -63,7 +63,8 @@ fun SchedulesScreen(vm: WorkoutViewModel, plan: Plan) {
             if (!locked) {
                 ExtendedFloatingActionButton(
                     onClick = { vm.navigate(Screen.EditSchedule(null)) },
-                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                    // The button hides its text from screen readers, so the icon has to say it.
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add schedule") },
                     text = { Text("Add schedule") },
                 )
             }
