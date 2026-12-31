@@ -95,8 +95,8 @@ Stop → keep), and deleting one from the history takes it out of the streak aga
   workout early on a rest day doesn't cover its planned day.
 - A planned day without a workout **freezes** the streak from the next day on. A workout on the day after the miss, or
   on the next planned day, saves it and adds 1; otherwise it is back to 0 the day after that planned day.
-- **Card** under the banner ("Your streak"): the count, and a circle that is blue if the streak needs nothing more today
-  (workout done, or a rest day), gray if today's workout is still open, the streak is frozen, or there is none.
+- **Card** under the banner ("Your streak"): the count, and a flame (`ic_flame`) that is blue if the streak needs nothing more
+  today (workout done, or a rest day), gray if today's workout is still open, the streak is frozen, or there is none.
   Tapping the card explains the rules (`StreakInfo`); keep that text in step with `findStreak`.
 - **Banner lines**: "Finish a workout to start a streak" at 0, "Your streak is frozen, work out today/tomorrow/on … to
   save your streak!" and milestones always show; "You currently have a streak of N" is one of the rotating phrases.
