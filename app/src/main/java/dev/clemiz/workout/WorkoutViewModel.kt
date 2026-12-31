@@ -18,6 +18,9 @@ import dev.clemiz.workout.data.SessionLog
 import dev.clemiz.workout.data.Store
 import dev.clemiz.workout.data.Workout
 import dev.clemiz.workout.data.addKg
+import dev.clemiz.workout.data.canDeleteWorkout
+import dev.clemiz.workout.data.isWorkoutNameValid
+import dev.clemiz.workout.data.newWorkoutId
 import dev.clemiz.workout.data.recommend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -269,6 +272,45 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     // --- Workout editor. Editing is blocked while a workout is in progress, because the session's weights are
     // stored by exercise position.
 
+    /**
+     * A new workout that has no exercises yet. The plan needs at least one per workout, so it isn't in [plan] or on
+     * disk, and can't be started, until its first exercise is saved. Going back before that drops it.
+     */
+    private var newWorkout by mutableStateOf<Workout?>(null)
+
+    /** The new workout without exercises, if [workoutId] is that one. */
+    fun draftWorkout(workoutId: String): Workout? = newWorkout?.takeIf { it.id == workoutId }
+
+    /** Opens the editor for a new workout. */
+    fun createWorkout(name: String) {
+        val p = plan ?: return
+        if (active != null || !isWorkoutNameValid(p, name)) return
+        val w = Workout(newWorkoutId(p, history), name.trim(), emptyList())
+        newWorkout = w
+        screen = Screen.EditWorkout(w.id)
+    }
+
+    /** Keeps the id, so the workout keeps its history (past sessions still show the name they were done under). */
+    fun renameWorkout(workoutId: String, name: String) {
+        val p = plan ?: return
+        if (active != null || !isWorkoutNameValid(p, name, exceptId = workoutId)) return
+        val draft = draftWorkout(workoutId)
+        if (draft != null) {
+            newWorkout = draft.copy(name = name.trim())
+            return
+        }
+        val w = p.workouts[workoutId] ?: return
+        if (w.name != name.trim()) savePlan(p.copy(workouts = p.workouts + (workoutId to w.copy(name = name.trim()))))
+    }
+
+    /** Does nothing if the workout is still needed, see [canDeleteWorkout]. */
+    fun deleteWorkout(workoutId: String) {
+        val p = plan ?: return
+        if (active != null || !canDeleteWorkout(p, workoutId)) return
+        savePlan(p.copy(workouts = p.workouts - workoutId))
+        screen = Screen.Editor
+    }
+
     /** Adds [exercise] at the end ([index] null) or replaces the one at [index]. */
     fun saveExercise(workoutId: String, index: Int?, exercise: Exercise) = editWorkout(workoutId) { list ->
         if (index == null) list + exercise else list.mapIndexed { i, e -> if (i == index) exercise else e }
@@ -285,8 +327,15 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun editWorkout(workoutId: String, change: (List<Exercise>) -> List<Exercise>) {
         val p = plan ?: return
         if (active != null) return
-        val w = p.workouts[workoutId] ?: return
-        val updated = p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = change(w.exercises))))
+        val w = p.workouts[workoutId] ?: draftWorkout(workoutId) ?: return
+        val exercises = change(w.exercises)
+        if (exercises.isEmpty()) return
+        savePlan(p.copy(workouts = p.workouts + (workoutId to w.copy(exercises = exercises))))
+        newWorkout = null // now part of the plan
+    }
+
+    /** Uses [updated] from now on and saves it on the phone as the in-app edited plan. */
+    private fun savePlan(updated: Plan) {
         plan = updated
         // A fresh edit keeps whatever the bundled plan is now as "seen", so the "bundled plan changed" note only
         // shows when workout_plan.json is changed after this.
@@ -313,7 +362,10 @@ class WorkoutViewModel(private val app: Application) : AndroidViewModel(app) {
             Screen.History -> Screen.Home
             is Screen.Detail -> if (s.justFinished) Screen.Home else Screen.History
             Screen.Editor -> Screen.Home
-            is Screen.EditWorkout -> Screen.Editor
+            is Screen.EditWorkout -> {
+                newWorkout = null
+                Screen.Editor
+            }
             is Screen.EditExercise -> Screen.EditWorkout(s.workoutId)
         }
         return true
