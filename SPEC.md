@@ -90,11 +90,11 @@ EditExercise → EditWorkout (unsaved form changes are dropped), Home → closes
 Worked out from `history.json` each time (`findStreak`); no counter is stored. So only saved workouts count (Finish, or
 Stop → keep), and deleting one from the history takes it out of the streak again.
 
-- Any workout starts a streak at 1. After that, each planned day with a workout adds 1, at most once a day. Which
-  workout doesn't matter ("Do a different workout" counts). Extra workouts on rest days don't add anything, and doing a
-  workout early on a rest day doesn't cover its planned day.
+- Every day with a workout adds 1 (at most once a day), planned or extra; the first one starts the streak. Which workout
+  doesn't matter ("Do a different workout" counts). Doing a workout early on a rest day doesn't cover its planned day.
 - A planned day without a workout **freezes** the streak from the next day on. A workout on the day after the miss, or
-  on the next planned day, saves it and adds 1; otherwise it is back to 0 the day after that planned day.
+  on the next planned day, saves it; otherwise it is back to 0 the day after that planned day. An extra workout in
+  between adds 1 but doesn't save it.
 - **Card** under the banner ("Your streak"): the count, and a flame (`ic_flame`) that is blue if the streak needs nothing more
   today (workout done, or a rest day), gray if today's workout is still open, the streak is frozen, or there is none.
   Tapping the card explains the rules (`StreakInfo`); keep that text in step with `findStreak`.
